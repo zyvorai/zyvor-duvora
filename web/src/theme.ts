@@ -12,6 +12,16 @@ export function readStoredTheme(): Theme {
   } catch {
     /* ignore */
   }
+  return systemTheme();
+}
+
+/** The OS preference, used until the person picks a theme themselves. */
+export function systemTheme(): Theme {
+  try {
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+  } catch {
+    /* ignore */
+  }
   return 'light';
 }
 

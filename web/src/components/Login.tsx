@@ -3,10 +3,22 @@
 
 import { useEffect, useState } from 'react';
 import { ApiError, signIn } from '../api';
+import type { Theme } from '../theme';
+import { FleetArt, Logo } from './Logo';
 
 const WRONG = 'Wrong username or password.';
 
-export default function Login({ onLogin, initialError = '' }: { onLogin: () => void; initialError?: string }) {
+export default function Login({
+  onLogin,
+  theme,
+  onToggleTheme,
+  initialError = '',
+}: {
+  onLogin: () => void;
+  theme: Theme;
+  onToggleTheme: () => void;
+  initialError?: string;
+}) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(initialError);
@@ -38,58 +50,88 @@ export default function Login({ onLogin, initialError = '' }: { onLogin: () => v
   }
 
   return (
-    <div className="login-shell">
-      <div className="login-info">
-        <img src="/zyvor-mark.svg" alt="Zyvor" className="login-logo" />
-        <p className="eyebrow">Duvora · Zyvor</p>
-        <h1>Infrastructure. In your control.</h1>
-        <p>
-          One workspace for your DPU fleet — inventory, service plans, tenant isolation, telemetry, incidents, and change
-          evidence. Preview every change before it applies.
-        </p>
-        <p className="login-host">
+    <div className="auth">
+      <FleetArt className="auth__art" />
+      <button
+        type="button"
+        className="auth__theme"
+        onClick={onToggleTheme}
+        aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+        title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+      >
+        {theme === 'dark' ? (
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+          </svg>
+        )}
+      </button>
+
+      <main className="auth__main">
+        <Logo size={72} title="Duvora" />
+        <h1 className="auth__title">Sign in to Duvora</h1>
+        <p className="auth__sub">Your DPU fleet, in your control. Preview every change before it applies.</p>
+
+        <form className="auth__form" onSubmit={submit} noValidate>
+          <div className="auth__fields">
+            <label className="auth__field">
+              <input
+                value={username}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  if (error) setError('');
+                }}
+                placeholder=" "
+                autoFocus
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoComplete="username"
+                disabled={busy}
+                aria-invalid={Boolean(error)}
+              />
+              <span>Username</span>
+            </label>
+            <label className="auth__field">
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError('');
+                }}
+                placeholder=" "
+                autoComplete="current-password"
+                disabled={busy}
+                aria-invalid={Boolean(error)}
+              />
+              <span>Password</span>
+            </label>
+          </div>
+          {error ? (
+            <p className="auth__error" role="alert" aria-live="assertive">
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" className="primary auth__submit" disabled={busy}>
+            {busy ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+
+        <p className="auth__host">
           Connecting to <code>{host}</code>
         </p>
-      </div>
-      <form className="card login-card" onSubmit={submit} noValidate>
-        <h1>Sign in.</h1>
-        <label className="tokenbox">
-          Username
-          <input
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value);
-              if (error) setError('');
-            }}
-            autoFocus
-            autoComplete="username"
-            disabled={busy}
-            aria-invalid={Boolean(error)}
-          />
-        </label>
-        <label className="tokenbox">
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              if (error) setError('');
-            }}
-            autoComplete="current-password"
-            disabled={busy}
-            aria-invalid={Boolean(error)}
-          />
-        </label>
-        {error ? (
-          <p className="login-error" role="alert" aria-live="assertive">
-            {error}
-          </p>
-        ) : null}
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
+      </main>
+
+      <footer className="auth__foot">
+        <span>Zyvor AI Labs</span>
+        <span aria-hidden="true">·</span>
+        <span>Simulation-first evaluation release</span>
+      </footer>
     </div>
   );
 }

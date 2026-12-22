@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Theme } from '../theme';
 import { navGroups, type Page } from '../lib/navGroups';
+import { Logo } from './Logo';
 
 const OPEN_DELAY_MS = 120;
 const CLOSE_DELAY_MS = 450;
@@ -80,7 +81,7 @@ export default function Nav({
     <nav className="nav" aria-label="Global" ref={navRef}>
       <div className="nav-inner">
         <button type="button" className="brand" onClick={() => setPage('overview')} aria-label="Duvora home">
-          <img src="/zyvor-logomark.svg" alt="" className="brand-mark" aria-hidden />
+          <Logo size={24} />
           Duvora
         </button>
         <div className="navlinks">

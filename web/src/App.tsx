@@ -215,6 +215,8 @@ export default function App() {
     return (
       <Login
         initialError={authError}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => toggleTheme(t))}
         onLogin={() => {
           setAuthError('');
           void loadSession();

@@ -1,0 +1,184 @@
+/* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+   SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+
+   Duvora brand layer: the logo, the sign-in page and the fleet artwork.
+   Reads tokens from styles.css; the few literal colours below belong to the
+   artwork and are tuned for both themes. */
+
+.dv-logo { display: block; flex: none; }
+
+/* —— Sign in (apple.com account page: one centred column, no card) —— */
+.auth {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  background: var(--bg-page);
+  color: var(--text-primary);
+}
+.auth__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  opacity: 0.9;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 46%, transparent 0 34%, #000 78%);
+  mask-image: radial-gradient(ellipse 70% 62% at 50% 46%, transparent 0 34%, #000 78%);
+}
+.auth::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 0%, rgba(10, 122, 255, 0.10), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 50% 100%, rgba(50, 173, 230, 0.07), transparent 70%);
+}
+[data-theme="dark"] .auth::before {
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 0%, rgba(41, 151, 255, 0.22), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 50% 100%, rgba(94, 92, 230, 0.14), transparent 70%);
+}
+.auth__theme {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.auth__theme:hover { background: var(--hover-fill); color: var(--text-primary); }
+.auth__theme:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.auth__main {
+  position: relative;
+  z-index: 1;
+  flex: 1 0 auto;
+  width: min(100% - 48px, 380px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 72px 0 40px;
+  text-align: center;
+}
+.auth__main .dv-logo { filter: drop-shadow(0 10px 24px rgba(10, 100, 220, 0.28)); margin-bottom: 26px; }
+.auth__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4vw, 36px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+}
+.auth__sub {
+  margin: 12px 0 34px;
+  max-width: 32ch;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.auth__form { width: 100%; display: flex; flex-direction: column; gap: 14px; text-align: left; }
+.auth__fields {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.auth__fields:focus-within { border-color: var(--apple-blue); box-shadow: var(--focus-ring); }
+[data-theme="dark"] .auth__fields { background: var(--bg-elevated-2); }
+.auth__field { position: relative; display: block; margin: 0; min-width: 0; font-size: inherit; color: inherit; }
+.auth__field + .auth__field { border-top: 1px solid var(--hairline-1); }
+.auth__field input {
+  display: block;
+  width: 100%;
+  height: 58px;
+  margin: 0;
+  padding: 22px 16px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 17px;
+  outline: none;
+  box-shadow: none;
+}
+.auth__field input:focus { box-shadow: none; outline: none; }
+.auth__field span {
+  position: absolute;
+  left: 16px;
+  top: 19px;
+  font-size: 17px;
+  color: var(--text-tertiary);
+  pointer-events: none;
+  transition: top 0.14s ease, font-size 0.14s ease;
+}
+.auth__field input:focus + span,
+.auth__field input:not(:placeholder-shown) + span { top: 8px; font-size: 12px; }
+.auth__field input:-webkit-autofill + span { top: 8px; font-size: 12px; }
+.auth__error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.auth__submit { width: 100%; min-height: 48px; font-size: 17px; margin-top: 2px; }
+.auth__host { margin: 22px 0 0; font-size: 13px; color: var(--text-tertiary); }
+.auth__host code { font-family: var(--font-mono); color: var(--text-secondary); font-weight: 600; background: none; padding: 0; }
+.auth__foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 18px 24px 26px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+/* —— Fleet artwork —— */
+.dv-fleetart__links line { stroke: var(--hairline-1); stroke-width: 1.5; stroke-dasharray: 2 7; stroke-linecap: round; }
+.dv-fleetart__nodes rect:not(.die) { fill: var(--bg-elevated); stroke: var(--border-strong); stroke-width: 1.2; }
+.dv-fleetart__nodes .die { fill: var(--apple-blue); opacity: 0.85; }
+.dv-fleetart__pulses circle {
+  fill: var(--apple-blue);
+  opacity: 0;
+  offset-rotate: 0deg;
+  animation: dv-pulse 6.3s linear infinite;
+}
+@keyframes dv-pulse {
+  0% { offset-distance: 0%; opacity: 0; }
+  10% { opacity: 0.9; }
+  45% { opacity: 0.9; }
+  55% { offset-distance: 100%; opacity: 0; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dv-fleetart__pulses { display: none; }
+  .auth__field span { transition: none; }
+}
+@media (max-width: 640px) {
+  .auth__art { opacity: 0.5; }
+  .auth__main { padding-top: 56px; }
+}
