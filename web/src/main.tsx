@@ -7,6 +7,7 @@ import App from './App';
 import './styles.css';
 import './styles/apple-story.css';
 import './styles/duvora.css';
+import './styles/brand.css';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

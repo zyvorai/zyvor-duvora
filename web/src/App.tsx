@@ -215,6 +215,8 @@ export default function App() {
     return (
       <Login
         initialError={authError}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => toggleTheme(t))}
         onLogin={() => {
           setAuthError('');
           void loadSession();
@@ -305,7 +307,7 @@ function Console({
         )}
         {error && <Notice tone="warn">{error}</Notice>}
         <div key={page}>
-          <PageHero eyebrow={hero.eyebrow} title={hero.title} lede={hero.lede} tint={hero.tint} />
+          <PageHero eyebrow={hero.eyebrow} title={hero.title} lede={hero.lede} tint={hero.tint} page={page} />
           {body[page]}
         </div>
       </main>

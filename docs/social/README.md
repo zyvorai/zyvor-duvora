@@ -17,8 +17,8 @@ Apple-style light/dark, matching the rest of the Zyvor project family:
 | Blue accent | `#0071e3` → `#2997ff` | `#0a84ff` → `#5eb0ff` |
 | Orange accent | `#ff6a2a` (exactly one dot per image, on the `bf3-01` device card) | same |
 
-Fonts: Helvetica Neue (headings/body), Menlo (labels, pills, footer path). The Zyvor "Z" mark is
-drawn inline in blue — never the orange brand tile.
+Fonts: Helvetica Neue (headings/body), Menlo (labels, pills, footer path). The Duvora mark (a "D" drawn around a
+DPU die, `web/public/duvora-mark.svg`) is drawn inline.
 
 ## Files
 
