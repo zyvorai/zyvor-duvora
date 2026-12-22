@@ -182,3 +182,31 @@
   .auth__art { opacity: 0.5; }
   .auth__main { padding-top: 56px; }
 }
+
+/* —— Page hero artwork —— */
+.page-hero-wrap { position: relative; }
+.dv-heroart {
+  position: absolute;
+  right: clamp(0px, 2vw, 40px);
+  top: 8px;
+  width: clamp(72px, 7vw, 100px);
+  height: auto;
+  fill: none;
+  stroke: var(--apple-blue);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.38;
+  pointer-events: none;
+}
+[data-theme="dark"] .dv-heroart { stroke: #2997ff; opacity: 0.5; }
+.hero-tint-green ~ .dv-heroart,
+.page-hero-wrap:has(.hero-tint-green) .dv-heroart { stroke: var(--accent-green); }
+.page-hero-wrap:has(.hero-tint-amber) .dv-heroart { stroke: var(--accent-amber); }
+.page-hero-wrap:has(.hero-tint-purple) .dv-heroart { stroke: var(--accent-purple); }
+.page-hero-wrap:has(.hero-tint-red) .dv-heroart { stroke: var(--danger); }
+@media (max-width: 760px) { .dv-heroart { display: none; } }
+@media print { .dv-heroart { display: none; } }
+
+/* Footer: keep the copilot button off the right-hand status text. */
+.dv-footer { padding-right: max(clamp(20px, 3.5vw, 64px), 180px); }
