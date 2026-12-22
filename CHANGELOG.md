@@ -2,6 +2,7 @@
 
 ## 0.5.0
 
+- Console design: Duvora has its own logo (a "D" drawn around a DPU die) in the nav, favicon, share cards and README graphics, replacing the Zyvor mark. The sign-in page is now a single centred column in the apple.com account style, with floating-label fields, a light/dark switch and fleet artwork. The theme follows the operating system until you pick one. Every page has a line drawing beside its title, and the footer no longer sits under the copilot button.
 - Traffic steering ([docs/STEERING.md](docs/STEERING.md)): ordered 5-tuple rule sets (bypass, allow, inspect, drop; up to 1,000 rules; default bypass or drop), `steer` and `unsteer` plans with flow-replay previews, shadow before leased enforce, kill switch, rollback to the previous rule set in shadow. Runs in the host kernel through the new `duvora_steer` TCX program (generation-swapped rules, per-rule counters, flow samples, 256-byte payload capture for `inspect`) or in simulation. Not DPU offload.
 - Bypass: manual with `BYPASS <device>` / `RESUME <device>`, automatic during upgrades; `steering-bypass`, `steering-drop` and `steering-would-drop` alerts; verdict history (`/api/v1/verdicts`).
 - AI security ([docs/AI.md](docs/AI.md)):
