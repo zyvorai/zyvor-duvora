@@ -48,14 +48,12 @@ This is a runnable evaluation release. It does **not** flash firmware, provision
 | Operate | [Operations](docs/OPERATIONS.md) · [Hardware](docs/HARDWARE.md) · [eBPF](docs/EBPF.md) |
 | Project | [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) |
 
-## Support
+## Licence
 
-Under the [Free Use Addendum](FREE-USE-ADDENDUM.md), evaluation is free for 60 days on any number of nodes (no production use), and use on up to 3 nodes for your own internal operations, production included, is free; beyond that a paid Order is needed If it helps you, you can donate any amount you like: <https://rzp.io/rzp/utwdYh3>. A donation is voluntary and supports development and maintenance. It is not a purchase: it buys no support, SLA, features, priority or license, and it is not tax-deductible (Zyvor AI Labs Private Limited is a company, not a charity). Zyvor Enterprise (supported releases, SLAs, a named contact and enterprise features) is separate: sales@zyvor.dev.
+**Free** on up to 3 nodes for your own use, production included.\
+**Free to evaluate** for 60 days on any number of nodes (not for production).\
+**Anything else** needs a paid order: [pricing](https://zyvor.dev/pricing) · sales@zyvor.dev
 
-## License and support
-
-**Free, with no order** ([Duvora Free Use Addendum](FREE-USE-ADDENDUM.md)): evaluate on any number of nodes for 60 days (no production use), or run up to 3 nodes, production included. This applies where other text here says a paid order is needed.
-
-Source-available under the **[Zyvor Production Licence v2.0](LICENSE)** (SPDX `LicenseRef-Zyvor-Production-2.0`; see [NOTICE](NOTICE)). Under the [Free Use Addendum](FREE-USE-ADDENDUM.md), evaluation is free for 60 days on any number of nodes (no production use), and use on up to 3 nodes for your own internal operations, production included, is free; beyond that a paid Order is needed. **Zyvor Enterprise** adds supported releases, upgrade guidance, priority incident triage, a named technical contact and 24x7 critical intake: [plans](docs/SUBSCRIPTION-MODEL.md) · [pricing](https://zyvor.dev/pricing?utm_source=github&utm_medium=duvora&utm_campaign=readme_license) · [sales@zyvor.dev](mailto:sales@zyvor.dev) · [buy / get a quote](https://zyvor.dev/buy). Support from USD 600 per node per year (INR 59,999 incl. GST in India) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
-
-**Price:** INR 59,999 per DPU per year incl. 18% GST in India; US$605 per DPU per year excl. tax elsewhere. Buy: [zyvor.dev/buy](https://zyvor.dev/buy). Orders of USD 5,000 or more and quotes are invoiced in USD through Skydo.
+Source-available under the [Zyvor Production Licence v2.0](LICENSE) with the
+[Free Use Addendum](FREE-USE-ADDENDUM.md). Those files are the terms; this is a summary.
+Earlier releases keep the licence they shipped with.
