@@ -30,7 +30,7 @@ export default function Hero() {
       <p className="lede">One server, one API, one CLI and one console for DPU inventory, traffic steering, AI security and change evidence. Run the whole workflow on four simulated BlueField devices before the hardware arrives.</p>
       <div className="cta-row">
         <a className="btn" href={links.demo}>Book a demo</a>
-        <a className="btn btn-dark" href={links.poc}>Start a 30-day PoC</a>
+        <a className="btn btn-dark" href={links.poc}>Start a 60-day evaluation</a>
         <a className="btn btn-ghost" href="#start">Quickstart in one command</a>
       </div>
       <div className="term" role="img" aria-label="Terminal showing plan, apply and rollback with duvoractl">
