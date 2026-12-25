@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/social/duvora-banner-dark.png">
-  <img src="docs/social/duvora-banner-light.png" width="840" alt="Duvora: plans, isolation and evidence for DPUs. Try it on four simulated BlueField devices.">
-</picture>
+<img src="docs/assets/hero.svg" width="100%" alt="Duvora: plans, isolation and evidence for DPUs. Try it on four simulated BlueField devices.">
 
 [![CI](https://github.com/zyvorai/zyvor-duvora/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/zyvor-duvora/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zyvorai/zyvor-duvora?label=release&color=0071e3)](https://github.com/zyvorai/zyvor-duvora/releases)
