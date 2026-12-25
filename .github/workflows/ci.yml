@@ -11,8 +11,8 @@ jobs:
       matrix:
         python: ['3.11', '3.12', '3.13']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: make check
@@ -22,7 +22,7 @@ jobs:
     # Kernel tests for the native eBPF objects: TCX needs Linux 6.6+, which ubuntu-24.04 runners have.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang llvm libbpf1 linux-libc-dev
       - run: uname -r && ls -l /sys/kernel/btf/vmlinux
       - run: make bpf
@@ -31,8 +31,8 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -45,8 +45,8 @@ jobs:
   site:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -56,8 +56,8 @@ jobs:
   helm:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - run: helm lint helm/duvora
       - run: helm lint helm/duvora --set tls.enabled=true --set tls.cert=x --set tls.key=y
       - run: helm template duvora helm/duvora > /dev/null
@@ -69,11 +69,11 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - run: npm --prefix web ci --no-audit --no-fund && npm --prefix web run build
@@ -106,7 +106,7 @@ jobs:
           python -c "import urllib.request,time; [time.sleep(.2) for _ in range(15)]; urllib.request.urlopen('http://127.0.0.1:8797/healthz')"
           sleep 6
           node tests/e2e_netra.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: console-screenshots
@@ -114,7 +114,7 @@ jobs:
   container:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t duvora:test .
       - name: Smoke-test the image
         run: |
