@@ -1,6 +1,6 @@
 # Duvora: support subscriptions
 
-Duvora is source-available software under the Zyvor Production Licence v2.0. A 30-day trial is available on request from sales@zyvor.dev (a paid evaluation Order at no charge); production and any other use needs a paid Order under the Zyvor Production Licence v2.0.
+Duvora is source-available software under the Zyvor Production Licence v2.0. Under the [Free Use Addendum](https://github.com/zyvorai/zyvor-duvora/blob/main/FREE-USE-ADDENDUM.md), evaluation is free for 60 days on any number of nodes (no production use), and use on up to 3 nodes for your own internal operations, production included, is free; beyond that a paid Order is needed.
 
 Teams that want supported releases and defined response targets can buy an annual **support subscription** from Zyvor.
 
@@ -25,7 +25,7 @@ Prices are in the [Pricing](#pricing) section below; custom pricing: contact [sa
 
 ## Pricing
 
-Production use of Duvora requires a commercial license under the Zyvor Production Licence v2.0. Paid support runs on the single Zyvor Support meter, per node per year (one meter, no stacking per product).
+Production use of Duvora requires a commercial license beyond the free grants of the [Free Use Addendum](https://github.com/zyvorai/zyvor-duvora/blob/main/FREE-USE-ADDENDUM.md) under the Zyvor Production Licence v2.0. Paid support runs on the single Zyvor Support meter, per node per year (one meter, no stacking per product).
 
 | Plan | Elsewhere (USD, excl. tax) | India (INR, incl. 18% GST) | Minimum |
 |---|---|---|---|
