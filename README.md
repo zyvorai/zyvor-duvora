@@ -10,7 +10,16 @@
 
 </div>
 
+**Design the DPU change, review it, apply it and roll it back, before the hardware arrives.**
+
 ![The console overview: fleet pulse, DPU fleet and active incidents](docs/ux/console-overview.jpg)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/ux/console-steering.jpg" alt="Steering: rule sets, shadow verdicts and a rule test"></td>
+<td width="50%"><img src="docs/ux/console-ai-traffic.jpg" alt="AI traffic inspection in the console"></td>
+</tr>
+</table>
 
 ## Quickstart
 
@@ -25,15 +34,75 @@ Open <http://127.0.0.1:8787> and sign in as **admin / Admin@321**. This is the d
 
 ## What you get
 
-| Feature | What it does |
-|---|---|
-| **Fleet workflows** | Service, isolation, upgrade and rollback on four simulated BlueField devices; read-only PCI and DPF inventory. [Hardware](docs/HARDWARE.md) |
-| **Plans and evidence** | Plans bound to their creator, expiring in five minutes, with idempotent apply and a JSON evidence trail. |
-| **Safe rollback** | Snapshots with a revision guard: rollback refuses to overwrite newer state. |
-| **Node isolation** | Shadow first, leased enforce, a kill switch, an agent fail-safe and a local override file. |
-| **Traffic steering** | Ordered 5-tuple rules: bypass, allow, inspect or drop, in the host kernel or in simulation. [Steering](docs/STEERING.md) |
-| **eBPF telemetry** | Duvora's own TCX and tracepoint programs, loaded through libbpf. [eBPF](docs/EBPF.md) |
-| **AI traffic inspection** | Flags prompt injection, secrets and personal data in sampled LLM traffic; shadow-AI discovery and artifact scans. [AI](docs/AI.md) |
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Fleet workflows**
+
+Service, isolation, upgrade and rollback on four simulated BlueField devices; read-only PCI and DPF inventory. [Hardware](docs/HARDWARE.md)
+
+</td>
+<td width="50%" valign="top">
+
+**Plans and evidence**
+
+Plans bound to their creator, expiring in five minutes, with idempotent apply and a JSON evidence trail.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Safe rollback**
+
+Snapshots with a revision guard: rollback refuses to overwrite newer state.
+
+</td>
+<td width="50%" valign="top">
+
+**Node isolation**
+
+Shadow first, leased enforce, a kill switch, an agent fail-safe and a local override file.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Traffic steering**
+
+Ordered 5-tuple rules: bypass, allow, inspect or drop, in the host kernel or in simulation. [Steering](docs/STEERING.md)
+
+</td>
+<td width="50%" valign="top">
+
+**eBPF telemetry**
+
+Duvora's own TCX and tracepoint programs, loaded through libbpf. [eBPF](docs/EBPF.md)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**AI traffic inspection**
+
+Flags prompt injection, secrets and personal data in sampled LLM traffic; shadow-AI discovery and artifact scans. [AI](docs/AI.md)
+
+</td>
+</tr>
+</table>
+
+## How it works
+
+```mermaid
+flowchart LR
+  U([Console · CLI · bridges · agents]) --> API[One authenticated API]
+  API --> S[(SQLite<br/>state and audit)]
+```
+
+Observations stay separate from simulated desired state. [Overview](docs/OVERVIEW.md)
 
 ## What it is, and is not
 
