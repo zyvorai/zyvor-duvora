@@ -36,7 +36,7 @@ async function menu(page, group, item) {
   fs.mkdirSync('test-results', { recursive: true });
 
   await page.goto(URL);
-  await page.getByRole('heading', { name: 'Sign in.' }).waitFor();
+  await page.getByRole('heading', { name: 'Sign in to Duvora' }).waitFor();
   assert.equal(await page.getByRole('alert').count(), 0);
   await shot(page, 'login');
 
@@ -163,7 +163,7 @@ async function menu(page, group, item) {
   await shot(page, 'audit-dark');
 
   await page.getByRole('button', { name: 'Log out' }).click();
-  await page.getByRole('heading', { name: 'Sign in.' }).waitFor();
+  await page.getByRole('heading', { name: 'Sign in to Duvora' }).waitFor();
 
   // A viewer sees the console but no write controls.
   await page.getByLabel('Username').fill('auditor');
