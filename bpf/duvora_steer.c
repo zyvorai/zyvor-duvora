@@ -219,6 +219,25 @@ __attribute__((noinline)) int duvora_steer_match(__u32 slot, __u32 meta, __u32 p
     return r->action;
 }
 
+// The rule walk goes through bpf_loop so the verifier checks the body once;
+// an open-coded loop over ST_MAX_RULES can exceed its instruction budget.
+struct st_walk {
+    __u32 base, meta, ports;
+    __u32 rule; // first match; left unchanged when no rule matches
+    int action;
+    struct st_addrs addrs;
+};
+
+static long st_try_rule(__u32 i, struct st_walk *w)
+{
+    int hit = duvora_steer_match(w->base + i, w->meta, w->ports, &w->addrs);
+    if (hit < 0)
+        return 0;
+    w->rule = i;
+    w->action = hit;
+    return 1; // stop
+}
+
 static __always_inline void st_flow(const struct st_flow_key *k, __u32 rule, __u64 len)
 {
     struct st_flow_value *v = bpf_map_lookup_elem(&steer_flows, k);
@@ -290,25 +309,18 @@ static __always_inline int st_steer(struct __sk_buff *skb, __u32 direction)
     __u32 count = c.rule_count;
     if (count > ST_MAX_RULES)
         count = ST_MAX_RULES;
-    __u32 base = (c.generation & 1) * ST_MAX_RULES;
-    struct st_addrs a;
-    __builtin_memcpy(a.s, p.saddr, 16);
-    __builtin_memcpy(a.d, p.daddr, 16);
-    __u32 meta = direction | ((__u32)p.family << 8) | ((__u32)p.protocol << 16) | ((__u32)p.has_ports << 24);
-    __u32 ports = ((__u32)p.sport << 16) | p.dport;
-    __u32 rule = count;
-    int action = (c.flags & ST_FLAG_DEFAULT_DROP) ? ST_DROP : ST_BYPASS;
-#pragma clang loop unroll(disable)
-    for (__u32 i = 0; i < ST_MAX_RULES; i++) {
-        if (i >= count)
-            break;
-        int hit = duvora_steer_match(base + i, meta, ports, &a);
-        if (hit >= 0) {
-            rule = i;
-            action = hit;
-            break;
-        }
-    }
+    struct st_walk w = {
+        .base = (c.generation & 1) * ST_MAX_RULES,
+        .meta = direction | ((__u32)p.family << 8) | ((__u32)p.protocol << 16) | ((__u32)p.has_ports << 24),
+        .ports = ((__u32)p.sport << 16) | p.dport,
+        .rule = count,
+        .action = (c.flags & ST_FLAG_DEFAULT_DROP) ? ST_DROP : ST_BYPASS,
+    };
+    __builtin_memcpy(w.addrs.s, p.saddr, 16);
+    __builtin_memcpy(w.addrs.d, p.daddr, 16);
+    bpf_loop(count, st_try_rule, &w, 0);
+    __u32 rule = w.rule;
+    int action = w.action;
     st_count(ST_MATCHED, rule < count);
     __u32 slot = (c.generation & 1) * ST_SLOTS + (rule <= ST_MAX_RULES ? rule : ST_MAX_RULES);
     struct st_counter *ctr = bpf_map_lookup_elem(&steer_counters, &slot);
