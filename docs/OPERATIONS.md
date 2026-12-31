@@ -150,6 +150,8 @@ Node isolation needs a Netra admin key and a Netra build with `/api/v1/ebpf/node
 
 ## Helm chart
 
+The default images, `ghcr.io/zyvorai/duvora` and `ghcr.io/zyvorai/duvora-agent` (0.5.0), are not publicly pullable. `deploy-remote.sh` builds and imports them itself. For a manual install, build them (`Dockerfile`, `Dockerfile.agent`), push them to a registry your cluster can reach, and set `image.repository` (and `agent.image.repository` when the agent is enabled).
+
 ```bash
 helm upgrade --install duvora ./helm/duvora -n duvora --create-namespace \
   --set auth.adminPassword='CHANGE-ME' \
