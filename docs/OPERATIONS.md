@@ -61,7 +61,7 @@ The script syncs the repository to `~/.deployments/duvora`, installs k3s and Hel
 | `--dry-run` | Print the remote script without connecting |
 | `--verify-only` | Show pods/containers and check `/healthz` |
 
-Set `DUVORA_ADMIN_PASSWORD` (default `Admin@321`), `DUVORA_KEYS`, or `DUVORA_DEMO=0` before running. The deploy refuses to run above `DUVORA_DEPLOY_MAX_DISK_PCT` (95%) root-disk usage and re-imports the image if kubelet's image garbage collection removed it.
+Set `DUVORA_ADMIN_PASSWORD`, `DUVORA_KEYS`, or `DUVORA_DEMO=0` before running. Without `DUVORA_ADMIN_PASSWORD`, `deploy-remote.sh` and the Helm chart generate the initial password and keep it. The deploy refuses to run above `DUVORA_DEPLOY_MAX_DISK_PCT` (95%) root-disk usage and re-imports the image if kubelet's image garbage collection removed it.
 
 ## Native eBPF agent
 

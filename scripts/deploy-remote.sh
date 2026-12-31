@@ -18,7 +18,9 @@
 #   ./scripts/deploy-remote.sh user@10.0.1.5 --verify-only   # health + pod status only
 #
 # Environment:
-#   DUVORA_ADMIN_PASSWORD   initial admin password (default Admin@321; applied on first start only)
+#   DUVORA_ADMIN_PASSWORD   initial admin password (applied on first start only). Unset: a random one is
+#                           generated on the first install and kept (Kubernetes: the duvora-auth Secret;
+#                           --docker: ~/.duvora/admin-password on the host)
 #   DUVORA_KEYS             optional JSON access/agent keys, stored in the Secret
 #   DUVORA_DEMO             1 (default) seeds the fleet simulator with demo devices
 #   DUVORA_NETRA            auto (default): connect to Netra when the host runs it in the same
@@ -57,7 +59,7 @@ AGENT_IMAGE="ghcr.io/zyvorai/duvora-agent:${VERSION}"
 PORT=30880
 
 usage() {
-  sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 }
 
@@ -92,7 +94,7 @@ if [[ -z "${TARGET}" ]]; then
   exit 2
 fi
 
-ADMIN_PASSWORD="${DUVORA_ADMIN_PASSWORD:-Admin@321}"
+ADMIN_PASSWORD="${DUVORA_ADMIN_PASSWORD:-}"
 KEYS="${DUVORA_KEYS:-}"
 DEMO="${DUVORA_DEMO:-1}"
 NETRA="${DUVORA_NETRA:-auto}"
@@ -237,6 +239,13 @@ if [[ "\$PROFILE" == "docker" ]]; then
   [[ "\$AGENT" == 1 ]] && log "note: DUVORA_AGENT=1 needs Kubernetes; on a plain host run duvora-agent --ebpf auto instead"
   build_image
   log "running the container with \$runtime"
+  # Accounts live in the duvora-state volume, so the password only matters when the volume is new.
+  PW_FILE="\$HOME/.duvora/admin-password"
+  FRESH=1
+  \$runtime volume inspect duvora-state >/dev/null 2>&1 && FRESH=0
+  if [[ -z "\$ADMIN_PASSWORD" && -s "\$PW_FILE" ]]; then ADMIN_PASSWORD="\$(cat "\$PW_FILE")"; fi
+  [[ -n "\$ADMIN_PASSWORD" ]] || ADMIN_PASSWORD="\$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \\n')"
+  if [[ "\$FRESH" == 1 ]]; then (umask 077; printf '%s\\n' "\$ADMIN_PASSWORD" > "\$PW_FILE"); fi
   \$runtime rm -f duvora >/dev/null 2>&1 || true
   \$runtime volume create duvora-state >/dev/null 2>&1 || true
   \$runtime volume create duvora-tls >/dev/null 2>&1 || true
@@ -346,7 +355,11 @@ print(json.dumps(keys))')"
   AK="\$AGENT_KEYS" AI="\$AGENT_IMAGE" AU="https://\$HOST_IP:\$PORT" \
   LU="\$AI_URL" LM="\$AI_MODEL" LK="\$AI_KEY" LR="\$AI_REDACT" LH="\$AI_ALLOW_HTTP" \
   SU="\$SIEM_URL" SK="\$SIEM_KEY" SS="\$SIEM_SYSLOG" OU="\$NOTIFY_URL" OK="\$NOTIFY_KEY" RS="\$REQUIRE_SCAN" python3 -c 'import json, os
-v = {"auth": {"adminPassword": os.environ["P"], "keys": os.environ["K"]}, "demo": os.environ["D"] == "1",
+# An empty password is left to the chart, which keeps the stored one or generates it.
+auth = {"keys": os.environ["K"]}
+if os.environ["P"]:
+    auth["adminPassword"] = os.environ["P"]
+v = {"auth": auth, "demo": os.environ["D"] == "1",
      "ebpf": {"enforce": os.environ["NE"] == "1"}}
 if os.environ["NU"]:
     v["netra"] = {"url": os.environ["NU"], "apiKey": os.environ["NK"], "caCert": os.environ["NC"] + "\\n", "enforce": os.environ["NE"] == "1"}
@@ -401,7 +414,16 @@ install_cli
 wait_healthy
 echo
 echo "Duvora ready: https://\$HOST_IP:\$PORT"
-echo "Sign in as admin (password from DUVORA_ADMIN_PASSWORD; default Admin@321 — change it under Govern → Users)."
+if [[ "\$PROFILE" == "docker" ]]; then
+  if [[ -s "\$HOME/.duvora/admin-password" ]]; then
+    echo "Sign in as admin. Initial password: cat ~/.duvora/admin-password (on this host)"
+  else
+    echo "Sign in as admin. Accounts from the earlier install are unchanged."
+  fi
+else
+  echo "Sign in as admin. Initial password: kubectl -n duvora get secret duvora-auth -o jsonpath='{.data.admin-password}' | base64 -d"
+fi
+echo "An account created by an earlier deploy keeps its password; if that is still the old default, change it under Govern → Users."
 echo "CLI on this host: duvoractl login && duvoractl status"
 EOF
 )

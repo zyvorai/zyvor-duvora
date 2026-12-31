@@ -5,7 +5,8 @@ image:
 
 auth:
   # Initial password for the `admin` user (only applied when the database is first created).
-  adminPassword: "Admin@321"
+  # Empty: a random one is generated on the first install and the stored one is kept on upgrades.
+  adminPassword: ""
   # Optional JSON object of access keys and host-bound agent keys (see docs/OPERATIONS.md).
   keys: ""
   # Use an existing Secret instead (keys: admin-password, keys.json).
