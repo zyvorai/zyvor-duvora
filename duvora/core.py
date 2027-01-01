@@ -19,6 +19,8 @@ from .auth import AuthMixin
 from .auditlog import AuditMixin
 from .changecontrol import APPROVAL_PLAN_TTL, ChangeControlMixin, clean_reason
 from .common import Problem, canonical, finite, name
+from .configio import ConfigMixin
+from .drift import DriftMixin
 from .ebpf import STAGES, EbpfMixin, replay
 from .groups import GroupsMixin
 from .incidents import IncidentNotesMixin
@@ -51,7 +53,7 @@ class Refused(Problem):
 
 class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, InsightsMixin, AiMixin, CopilotMixin, SteeringMixin,
             AiProtectMixin, AiAssetsMixin, BudgetMixin, ScannerMixin, IntelMixin, PlaybooksMixin, IdentityMixin, SiemMixin,
-            ChangeControlMixin, GroupsMixin, IncidentNotesMixin, AuditMixin):
+            ChangeControlMixin, GroupsMixin, IncidentNotesMixin, AuditMixin, ConfigMixin, DriftMixin):
     def __init__(self, path, demo=False):
         self.lock = threading.RLock()
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -560,6 +562,7 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
                 "samples": self.db.execute("DELETE FROM samples WHERE ts<?", (now - SAMPLE_RETENTION,)).rowcount,
                 "incidents": self.db.execute("DELETE FROM incidents WHERE state='resolved' AND opened<?", (now - RESOLVED_RETENTION,)).rowcount,
                 "sessions": self.db.execute("DELETE FROM sessions WHERE expires<?", (now,)).rowcount,
+                "api_tokens": self.prune_tokens(now),
                 "verdicts": self.prune_verdicts(now),
                 "ai": self.prune_ai(now) + self.prune_assets(now),
                 "agent_tokens": self.prune_identity(now),

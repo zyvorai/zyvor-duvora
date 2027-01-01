@@ -85,10 +85,11 @@ function Tokens() {
   const { data, reload } = useResource<ApiToken[]>('tokens');
   const [name, setName] = useState('duvoractl');
   const [secret, setSecret] = useState('');
+  const [days, setDays] = useState('');
   async function create(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const t = await api<{ token: string }>('tokens', 'POST', { name });
+      const t = await api<{ token: string }>('tokens', 'POST', { name, ...(days ? { ttl_days: Number(days) } : {}) });
       setSecret(t.token);
       await reload();
     } catch (err) {
@@ -107,6 +108,14 @@ function Tokens() {
     <Section span={2} eyebrow="AUTOMATION" title="Personal API tokens" lede="Use a token with duvoractl or scripts. It carries your role and is shown once.">
       <form className="toolbar" onSubmit={create}>
         <input aria-label="Token name" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
+        <select aria-label="Token lifetime" value={days} onChange={(e) => setDays(e.target.value)}>
+          <option value="">Server default</option>
+          <option value="1">1 day</option>
+          <option value="7">7 days</option>
+          <option value="30">30 days</option>
+          <option value="90">90 days</option>
+          <option value="365">365 days</option>
+        </select>
         <button type="submit" className="primary">
           Create token
         </button>
@@ -117,7 +126,7 @@ function Tokens() {
         </div>
       )}
       {data?.length ? (
-        <Table heads={['Name', 'Created', 'Last used', '']}>
+        <Table heads={['Name', 'Created', 'Last used', 'Expires', '']}>
           {data.map((t) => (
             <tr key={t.id}>
               <td>
@@ -126,6 +135,9 @@ function Tokens() {
               </td>
               <td>{when(t.created)}</td>
               <td>{when(t.last_used)}</td>
+              <td>
+                {t.expired ? <Badge tone="warn">expired</Badge> : t.expires ? when(t.expires) : 'Never'}
+              </td>
               <td>
                 <button type="button" className="danger" onClick={() => revoke(t.id)}>
                   Revoke
