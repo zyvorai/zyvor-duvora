@@ -197,8 +197,22 @@ async function menu(page, group, item) {
   await page.getByRole('table', { name: 'Pending plans' }).getByText('outside window').first().waitFor();
   await shot(page, 'approvals');
 
+  await menu(page, 'Monitor', 'Incidents');
+  await page.getByRole('row', { name: /Device health degraded on bf3-03/ }).getByRole('button', { name: 'Timeline' }).click();
+  await page.getByLabel('Assignee').selectOption('admin');
+  await page.getByLabel('Incident note').fill('Fan replacement is booked');
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await page.getByRole('table', { name: 'Incident timeline' }).getByText('Fan replacement is booked').waitFor();
+  await shot(page, 'incident-timeline');
+
   await menu(page, 'Govern', 'Audit trail');
   await page.getByText('user.created').first().waitFor();
+  await page.getByRole('button', { name: 'Verify chain' }).click();
+  await page.getByText(/retained events verified/).waitFor();
+  await page.getByLabel('Action or prefix').fill('incident.note');
+  await page.getByRole('table', { name: 'Audit events' }).getByText('incident.note-added').first().waitFor();
+  await shot(page, 'audit');
+  await page.getByLabel('Action or prefix').fill('');
 
   await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   await shot(page, 'audit-dark');

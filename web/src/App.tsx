@@ -157,7 +157,7 @@ export const pageHero: Record<Page, { eyebrow: string; title: string; lede: stri
   audit: {
     eyebrow: 'Audit trail',
     title: 'Keep the evidence.',
-    lede: 'Principal, action, timestamp, and result — recorded alongside every reviewed workflow.',
+    lede: 'Principal, action, timestamp, and result, hash-chained and searchable, recorded alongside every reviewed workflow.',
     tint: 'red',
   },
   users: {

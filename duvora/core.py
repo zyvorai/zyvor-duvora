@@ -16,10 +16,12 @@ from contextlib import contextmanager
 from . import __version__
 from .alerts import RESOLVED_RETENTION, AlertsMixin
 from .auth import AuthMixin
+from .auditlog import AuditMixin
 from .changecontrol import APPROVAL_PLAN_TTL, ChangeControlMixin, clean_reason
 from .common import Problem, canonical, finite, name
 from .ebpf import STAGES, EbpfMixin, replay
 from .groups import GroupsMixin
+from .incidents import IncidentNotesMixin
 from .netra import FLOW_WINDOW
 from .history import SAMPLE_RETENTION, HistoryMixin
 from .insights import InsightsMixin
@@ -49,7 +51,7 @@ class Refused(Problem):
 
 class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, InsightsMixin, AiMixin, CopilotMixin, SteeringMixin,
             AiProtectMixin, AiAssetsMixin, BudgetMixin, ScannerMixin, IntelMixin, PlaybooksMixin, IdentityMixin, SiemMixin,
-            ChangeControlMixin, GroupsMixin):
+            ChangeControlMixin, GroupsMixin, IncidentNotesMixin, AuditMixin):
     def __init__(self, path, demo=False):
         self.lock = threading.RLock()
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -66,6 +68,8 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
         """)
         self.demo = demo
         self.last_housekeeping = 0.0
+        # Before anything that records an event.
+        self.init_audit()
         self.init_siem()
         self.init_auth()
         self.init_history()
@@ -82,6 +86,7 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
         self.init_identity()
         self.init_change_control()
         self.init_groups()
+        self.init_incident_notes()
         if demo:
             self.seed()
 
@@ -101,8 +106,9 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
 
     def event(self, actor, action, detail):
         row = {"time": time.time(), "actor": actor, "action": action, "detail": detail}
-        self.db.execute("INSERT INTO audit(body) VALUES(?)", (canonical(row),))
-        self.export_event("audit", row)
+        seq, digest = self.append_audit(row)
+        # Sequence and hash travel with the export so a SIEM holds an outside record of the chain.
+        self.export_event("audit", {**row, "seq": seq, "hash": digest})
 
     def put(self, table, ident, body):
         assert table in {"devices", "jobs", "policies"}
@@ -550,7 +556,7 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
         with self.transaction():
             removed = {
                 "plans": self.db.execute("DELETE FROM plans WHERE job IS NULL AND expires<?", (now - PLAN_GRACE,)).rowcount,
-                "audit": self.db.execute("DELETE FROM audit WHERE json_extract(body,'$.time')<?", (now - max(days, 1) * 86400,)).rowcount,
+                "audit": self.prune_audit(now - max(days, 1) * 86400),
                 "samples": self.db.execute("DELETE FROM samples WHERE ts<?", (now - SAMPLE_RETENTION,)).rowcount,
                 "incidents": self.db.execute("DELETE FROM incidents WHERE state='resolved' AND opened<?", (now - RESOLVED_RETENTION,)).rowcount,
                 "sessions": self.db.execute("DELETE FROM sessions WHERE expires<?", (now,)).rowcount,
@@ -560,6 +566,7 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
                 "playbook_runs": self.db.execute("DELETE FROM playbook_runs WHERE created<?", (now - RUN_RETENTION,)).rowcount,
                 "playbook_rule_sets": self.prune_playbook_sets(now),
                 "change_control": self.prune_change_control(now),
+                "incident_events": self.prune_incident_events(),
             }
             if any(removed.values()):
                 self.event("system", "housekeeping", removed)

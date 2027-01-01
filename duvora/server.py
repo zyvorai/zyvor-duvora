@@ -58,6 +58,12 @@ class Application:
         r("GET", "/ebpf", "viewer", lambda c: self.store.ebpf_overview())
         r("POST", "/ebpf/kill-switch", "admin", lambda c: self.store.kill_switch(c.actor, c.body.get("engaged")))
         r("GET", "/incidents", "viewer", lambda c: self.store.incidents(c.query.get("state")))
+        r("GET", "/incidents/{id}", "viewer", lambda c: self.store.incident_detail(c.args["id"]))
+        r("POST", "/incidents/{id}/notes", "admin", lambda c: self.store.add_note(c.actor, c.args["id"], c.body))
+        r("POST", "/incidents/{id}/assign", "admin", lambda c: self.store.assign(c.actor, c.args["id"], c.body))
+        r("GET", "/audit", "viewer", lambda c: self.store.audit_search(c.query))
+        r("GET", "/audit.csv", "viewer", lambda c: Raw(self.store.audit_csv(c.query), "text/csv; charset=utf-8", "duvora-audit.csv"))
+        r("GET", "/audit/verify", "viewer", lambda c: self.store.audit_verify(c.query.get("expect")))
         r("POST", "/incidents/{id}/{action}", "admin", lambda c: self.store.incident_action(c.actor, c.args["id"], c.args["action"]))
         r("GET", "/alert-rules", "viewer", lambda c: self.store.alert_rules())
         r("PUT", "/alert-rules/{id}", "admin", lambda c: self.store.update_rule(c.actor, c.args["id"], c.body))
@@ -198,6 +204,7 @@ class Application:
 
     def dispatch(self, method, path, actor, role, body=None, query=None, via="key"):
         allowed = False
+        # Routes match in registration order, so specific paths are registered before generic ones.
         for m, regex, access, fn in self.routes:
             match = regex.match(path)
             if not match:

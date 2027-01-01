@@ -563,6 +563,25 @@ export interface Incident {
   resolved_at: number | null;
   resolved_by: string | null;
   silenced?: { id: string; reason: string; expires: number };
+  assignee?: string | null;
+}
+
+export interface IncidentDetail {
+  incident: Incident;
+  timeline: { time: number | null; actor: string; kind: string; text: string }[];
+}
+
+export interface AuditPage {
+  events: (AuditEvent & { hash: string | null })[];
+  next_before: number | null;
+}
+
+export interface AuditVerification {
+  ok: boolean;
+  checked: number;
+  head: string | null;
+  pruned_through: number | null;
+  problem: { seq: number; reason: string } | null;
 }
 
 export interface AlertRule {

@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import { api } from '../api';
+import IncidentPanel from '../components/IncidentPanel';
 import { Badge, Empty, Metrics, Section, Table, severityTone } from '../components/kit';
 import { ago, when } from '../lib/format';
 import { useFleet, useResource } from '../store';
@@ -53,6 +54,7 @@ export default function Incidents() {
   const { isAdmin, toast, refresh } = useFleet();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('active');
   const [explaining, setExplaining] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
   const { data, reload } = useResource<Incident[]>(`incidents?state=${filter}`, 5000, [filter]);
   const { data: all } = useResource<Incident[]>('incidents?state=active', 5000);
   const active = all || [];
@@ -113,6 +115,7 @@ export default function Incidents() {
                 </td>
                 <td>
                   {i.state}
+                  {i.assignee && <small className="dv-sub">assigned to {i.assignee}</small>}
                   <small className="dv-sub">
                     {i.state === 'acknowledged' && `by ${i.acknowledged_by}`}
                     {i.state === 'resolved' && `by ${i.resolved_by} · ${when(i.resolved_at)}`}
@@ -126,6 +129,9 @@ export default function Incidents() {
                   <div className="dv-actions">
                   <button type="button" className="btn-secondary" onClick={() => setExplaining(i.id)} aria-pressed={explaining === i.id}>
                     Explain
+                  </button>
+                  <button type="button" className="btn-secondary" onClick={() => setOpened(i.id)} aria-pressed={opened === i.id}>
+                    Timeline
                   </button>
                   {isAdmin && i.state === 'open' && (
                     <button type="button" className="btn-secondary" onClick={() => act(i.id, 'ack')}>
@@ -146,6 +152,7 @@ export default function Incidents() {
           <Empty title={filter === 'active' ? 'All clear.' : `No ${filter} incidents.`}>Incidents appear when an alert rule fires.</Empty>
         )}
       </Section>
+      {opened && <IncidentPanel key={opened} id={opened} onClose={() => setOpened(null)} onChange={() => void reload()} />}
       {explaining && <Explain key={explaining} id={explaining} onClose={() => setExplaining(null)} />}
     </div>
   );

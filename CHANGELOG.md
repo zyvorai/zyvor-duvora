@@ -7,6 +7,8 @@
 - Optional two-person approval (`DUVORA_TWO_PERSON=1`, Helm `auth.twoPersonApproval`): a different named administrator approves a plan before it can be applied. Off by default.
 - Device labels and saved groups. A plan with `"group"` is expanded to explicit device ids at preview.
 - Console: Approvals, Maintenance and Groups pages. CLI: `plans`, `approve`, `windows`, `silences`, `groups`, `label`, `apply --override-reason`.
+- Incidents: assignee, notes and a timeline. CLI: `incident`, `note`, `assign`.
+- Audit trail: server-side search and filters, CSV export, and a hash chain with `duvoractl audit-verify` (server or backup file). Existing rows are chained when the database is upgraded. SIEM audit events now carry `seq` and `hash`. `duvoractl audit` now searches the whole retained history.
 
 ## 0.5.0
 

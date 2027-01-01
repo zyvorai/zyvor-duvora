@@ -146,7 +146,7 @@ def build_parser():
     p = argparse.ArgumentParser(description="duvoractl — Duvora operator CLI")
     p.add_argument("--url", default=None, help="Control-plane origin (default: DUVORA_URL or ~/.duvora/env)")
     sub = p.add_subparsers(dest="command", required=True)
-    for cmd in ("status", "devices", "jobs", "policies", "audit", "export", "metrics", "whoami", "scorecard", "topology", "logout", "passwd"):
+    for cmd in ("status", "devices", "jobs", "policies", "export", "metrics", "whoami", "scorecard", "topology", "logout", "passwd"):
         sub.add_parser(cmd)
     lg = sub.add_parser("login", help="Sign in with a username and password and save a personal API token")
     lg.add_argument("--user", "-u")
@@ -245,6 +245,16 @@ def build_parser():
     gr.add_argument("--description", default="")
     lb = sub.add_parser("label", help="Replace a device's labels")
     lb.add_argument("device"); lb.add_argument("labels", nargs="*", help="name=value; none clears all labels")
+    au = sub.add_parser("audit", help="Search the audit trail, or export it as CSV")
+    au.add_argument("--q"); au.add_argument("--actor"); au.add_argument("--action", help="Name or prefix, such as plan.")
+    au.add_argument("--since"); au.add_argument("--until"); au.add_argument("--before", type=int); au.add_argument("--limit", type=int)
+    au.add_argument("--csv", metavar="FILE", help="Write matching events to a CSV file")
+    av = sub.add_parser("audit-verify", help="Check the audit hash chain, on the server or in a backup file")
+    av.add_argument("--db", help="Verify a database file locally instead"); av.add_argument("--expect", help="An earlier head, seq:hash")
+    sub.add_parser("incident", help="One incident with its timeline").add_argument("incident_id")
+    nt = sub.add_parser("note", help="Add a note to an incident"); nt.add_argument("incident_id"); nt.add_argument("text", nargs="+")
+    ag = sub.add_parser("assign", help="Assign an incident to a user (omit the user to clear)")
+    ag.add_argument("incident_id"); ag.add_argument("assignee", nargs="?")
     return p
 
 
@@ -296,6 +306,41 @@ def run_control(args, call):
     return call(path, body_file(args.file), "PUT")
 
 
+def verify_file(path, expect):
+    """Offline audit verification of a database or backup; opened read-only."""
+    import sqlite3
+    from contextlib import closing
+    from .auditlog import verify
+    from .common import Problem
+    try:
+        with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            return verify(db, expect)
+    except (sqlite3.Error, Problem) as exc:
+        raise ValueError(f"Cannot verify {path}: {exc}") from None
+
+
+def run_records(args, call):
+    c = args.command
+    if c == "audit":
+        params = {k: getattr(args, k) for k in ("q", "actor", "action", "since", "until", "before", "limit")}
+        if not args.csv:
+            return call("/api/v1/audit" + query(**params))["events"]
+        data = call("/api/v1/audit.csv" + query(**params))
+        data = data.encode() if isinstance(data, str) else data
+        fd = os.open(args.csv, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        return {"saved": args.csv, "bytes": len(data)}
+    if c == "audit-verify":
+        return call("/api/v1/audit/verify" + query(expect=args.expect))
+    base = f"/api/v1/incidents/{quote(args.incident_id)}"
+    if c == "note":
+        return call(base + "/notes", {"text": " ".join(args.text)})
+    if c == "assign":
+        return call(base + "/assign", {"assignee": args.assignee})
+    return call(base)
+
+
 def run(args, token):
     call = lambda path, body=None, method=None: request(args.url, token, path, body, method)
     c = args.command
@@ -307,6 +352,8 @@ def run(args, token):
         return call(f"/api/v1/plans/{quote(args.plan_id)}/apply", {"confirmation": args.confirm, **extra})
     if c in {"plans", "approve", "windows", "silences", "groups", "label"}:
         return run_control(args, call)
+    if c in {"audit", "audit-verify", "incident", "note", "assign"}:
+        return run_records(args, call)
     if c == "rollback":
         return call(f"/api/v1/jobs/{quote(args.job_id)}/rollback", {})
     if c == "evaluate":
@@ -512,12 +559,16 @@ def main():
             result = login(args)
         elif args.command == "scan" and args.file:
             result = run_ai(args, None)
+        elif args.command == "audit-verify" and args.db:
+            result = verify_file(args.db, args.expect)
         else:
             token = setting("DUVORA_TOKEN")
             if not token:
                 p.error("Run `duvoractl login`, or set DUVORA_TOKEN; secrets are deliberately not accepted as command-line arguments")
             result = logout(args, token) if args.command == "logout" else run(args, token)
         print(result if isinstance(result, str) else json.dumps(result, indent=2))
+        if args.command == "audit-verify" and not result["ok"]:
+            sys.exit(1)
     except urllib.error.HTTPError as exc:
         print(exc.read().decode(errors="replace"), file=sys.stderr); sys.exit(1)
     except (ValueError, OSError) as exc:
