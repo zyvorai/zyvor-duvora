@@ -150,7 +150,9 @@ class ChangeControlMixin:
                                    (0 if include_expired else now,)).fetchall()
         return [{**s, "active": s["expires"] > now} for s in (json.loads(r[0]) for r in rows)]
 
-    def add_silence(self, actor, body):
+    @staticmethod
+    def validate_silence(body):
+        """The checked fields of a silence request."""
         if not isinstance(body, dict) or set(body) - {"rule", "device", "hours", "reason"}:
             raise Problem("A silence has rule, device, hours and reason")
         rule, device = body.get("rule") or "*", body.get("device") or "*"
@@ -162,10 +164,13 @@ class ChangeControlMixin:
         hours = body.get("hours")
         if isinstance(hours, bool) or not isinstance(hours, (int, float)) or not 0 < hours <= SILENCE_MAX_HOURS:
             raise Problem(f"hours must be above 0 and at most {SILENCE_MAX_HOURS}")
-        reason = clean_reason(body.get("reason"))
-        now = time.time()
-        silence = {"id": secrets.token_hex(8), "rule": rule, "device": device, "reason": reason,
-                   "created": now, "expires": now + hours * 3600, "created_by": actor}
+        return {"rule": rule, "device": device, "hours": hours, "reason": clean_reason(body.get("reason"))}
+
+    def add_silence(self, actor, body):
+        checked = self.validate_silence(body)
+        rule, now = checked["rule"], time.time()
+        silence = {"id": secrets.token_hex(8), "rule": rule, "device": checked["device"], "reason": checked["reason"],
+                   "created": now, "expires": now + checked["hours"] * 3600, "created_by": actor}
         with self.transaction():
             if rule != "*" and not self.db.execute("SELECT 1 FROM alert_rules WHERE id=?", (rule,)).fetchone():
                 raise Problem("Alert rule not found", 404)

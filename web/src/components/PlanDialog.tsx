@@ -8,6 +8,7 @@ import { closedDevices } from '../lib/windows';
 import { useFleet, useResource, type DialogState, type PlanAction, type PlanPreset } from '../store';
 import type { AllowlistSuggestions, Device, History, Job, Plan, ShadowReplay, SteerAction, SteeringOverview, SteeringReplay } from '../types';
 import { Badge, Sparkline, Table } from './kit';
+import RiskReview from './RiskReview';
 
 const TITLES: Record<PlanAction, string> = {
   isolate: 'Preview isolation.',
@@ -392,6 +393,7 @@ function PlanForm({
           )}
           {isoShadow && <p className="dv-fine">Replayed from the last {Math.round(Object.values(isoShadow)[0].window / 60)} minutes of observed flow records.</p>}
           <p className="dv-fine">Expires {when(plan.expires)}</p>
+          <RiskReview key={plan.id} plan={plan.id} />
           {plan.group && <p className="dv-fine">Group {plan.group.id} was expanded to exactly {plan.group.devices.length === 1 ? 'this device' : `these ${plan.group.devices.length} devices`}.</p>}
           {!plan.blockers.length && plan.approval_required && (
             <p className="dv-notice">A different administrator must approve this plan under Operate → Approvals. Apply it from that page once approved.</p>

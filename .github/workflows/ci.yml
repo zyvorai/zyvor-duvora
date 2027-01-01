@@ -106,6 +106,15 @@ jobs:
           python -c "import urllib.request,time; [time.sleep(.2) for _ in range(15)]; urllib.request.urlopen('http://127.0.0.1:8797/healthz')"
           sleep 6
           node tests/e2e_netra.cjs
+      - name: Exercise two-person approval
+        env:
+          DUVORA_URL: http://127.0.0.1:8807
+        run: |
+          DUVORA_TWO_PERSON=1 DUVORA_PORT=8807 python -m duvora.server --demo --db /tmp/approvals.db > /tmp/approvals-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          python -c "import urllib.request,time; time.sleep(3); urllib.request.urlopen('http://127.0.0.1:8807/healthz')"
+          node tests/e2e_approvals.cjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

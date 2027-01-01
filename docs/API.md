@@ -146,7 +146,14 @@ With `DUVORA_AGENT_MTLS=optional|require` and `DUVORA_AGENT_CA`, agent requests 
 | GET | `/api/v1/devices/{id}/allowlist-suggestions` | Viewer | Up to 5 candidates `{cidr, ports, coverage_bytes, coverage_flows, addresses, would_block_top, policy}` from observed egress |
 | GET | `/api/v1/incidents/{id}/explain[?llm=0]` | Viewer | Evidence (device, eBPF, samples, jobs, audit, related incidents, anomalies), `hypotheses` (`id`, `confidence`, `text`, `signals`), `narrative` and `narrative_source` (`llm` or `template`); `narrative_error` when the model failed |
 | GET | `/api/v1/report?ai=1` | Viewer | The briefing with `summary` and `summary_source` |
-| POST | `/api/v1/copilot` | Viewer (`draft_plan` needs admin) | `{"messages":[{"role":"user","content":"…"}]}` (1–20 messages, 4,000 characters each) → `{"reply","tools","plans","model"}`. 503 without `DUVORA_AI_URL`, 429 above 20 per minute per principal. Never applies a plan |
+| POST | `/api/v1/copilot` | Viewer (`draft_plan` needs admin) | `{"messages":[{"role":"user","content":"…"}]}` (1–20 messages, 4,000 characters each) → `{"reply","tools","plans","drafts","model"}`. 503 without `DUVORA_AI_URL`, 429 above 20 model requests per minute per principal. Never applies anything |
+| POST | `/api/v1/ai/draft` | Admin | `{"intent"}` → `{"kind","id","body","before","after","warnings","digest","source","suggestion"}`. Writes nothing; 422 when the request cannot be read |
+| POST | `/api/v1/ai/draft/apply` | Admin | `{"kind","id","body","digest"}` → applies a reviewed draft; 409 if it or the stored object changed |
+| GET | `/api/v1/ai/noise[?days=7]` | Viewer | Noisy rule and target pairs with advice and, where reasonable, a draft |
+| GET | `/api/v1/plans/{id}/review[?llm=1]` | Admin | `{"level","findings","checks","narrative","narrative_source"}`; informs, gates nothing |
+| GET | `/api/v1/incidents/correlations` | Viewer | Groups of active incidents that may belong together |
+| GET | `/api/v1/incidents/{id}/similar` | Viewer | Earlier similar incidents with duration, resolver and notes |
+| GET | `/api/v1/incidents/{id}/postmortem[?llm=1]` | Viewer | `{"markdown","source"}`: a post-incident report draft |
 
 Details, data sent to the model, and limits: [AI.md](AI.md).
 

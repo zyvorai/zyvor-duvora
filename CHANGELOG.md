@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Describe a change in words and get a draft silence, maintenance window, alert rule change or steering rule set, shown as before and after. Only an administrator's separate apply writes it. Works for simple requests without a language model. Console: Operate → Draft changes. CLI: `draft`, `draft-apply`.
+- Plan risk review from recorded state (windows, incidents, jobs, drift, health, flow replay), in the plan dialog, on Approvals and as `duvoractl plan-review`, with an optional model summary.
+- Incident correlation, similar earlier incidents and a drafted post-incident report. CLI: `correlations`, `similar`, `postmortem`.
+- Noise advisor for rules that keep opening and clearing. CLI: `noise`.
+- Copilot tools for drift, pending plans, plan review, windows, silences, groups, audit search, similar incidents, noise and drafts.
+- Model input hardening: values can no longer close their data block, hidden characters are removed, long values are cut, and redaction now also applies to names that follow an escaped newline or tab.
+- Fixed: the console went blank when the copilot conversation updated in browsers whose `scrollIntoView` returns a promise.
 - Maintenance windows (weekly in UTC, or one-off) per device. Plan apply to a windowed device is refused outside its window unless an administrator gives an override reason; refusals and overrides are audited. Bypass, the kill switch and rollback are not gated.
 - Alert silences per rule, device or both, with an expiry (at most 30 days) and a reason. Silenced incidents are still recorded; they leave the open count and start no playbook.
 - Optional two-person approval (`DUVORA_TWO_PERSON=1`, Helm `auth.twoPersonApproval`): a different named administrator approves a plan before it can be applied. Off by default.

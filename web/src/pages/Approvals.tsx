@@ -1,7 +1,9 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
+import { useState } from 'react';
 import { api } from '../api';
+import RiskReview from '../components/RiskReview';
 import { Badge, Empty, Notice, Section, Table } from '../components/kit';
 import { when } from '../lib/format';
 import { closedDevices } from '../lib/windows';
@@ -12,6 +14,7 @@ export default function Approvals() {
   const { isAdmin, session, snapshot, toast, refresh } = useFleet();
   const { data, error, reload } = useResource<PendingPlan[]>(isAdmin ? 'plans' : null, 5000);
   const twoPerson = Boolean(snapshot?.two_person);
+  const [reviewing, setReviewing] = useState('');
 
   async function approve(p: PendingPlan) {
     try {
@@ -76,6 +79,9 @@ export default function Approvals() {
                 <td>{when(p.expires)}</td>
                 <td>
                   <div className="dv-actions">
+                    <button type="button" className="btn-secondary" onClick={() => setReviewing(reviewing === p.id ? '' : p.id)} aria-pressed={reviewing === p.id}>
+                      Review
+                    </button>
                     {p.approval_required && !p.approval && p.creator !== session.actor && !p.blockers.length && (
                       <button type="button" className="btn-success" onClick={() => approve(p)}>
                         Approve
@@ -94,6 +100,7 @@ export default function Approvals() {
         ) : (
           <Empty title="No plans are waiting.">Previewed plans appear here until they are applied or expire.</Empty>
         )}
+        {data?.some((p) => p.id === reviewing) && <RiskReview key={reviewing} plan={reviewing} />}
       </Section>
     </div>
   );

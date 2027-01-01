@@ -4,16 +4,13 @@
 """Ops copilot: an LLM tool loop over read-only fleet tools. The only state it can create is a plan
 preview (admins only); applying still needs the plan's typed confirmation through the normal API."""
 import json
-import time
-from collections import deque
 
 from .common import Problem, canonical
-from .llm import SYSTEM, LlmError
+from .llm import SYSTEM, LlmError, clean, fence
 
 MAX_STEPS = 6
 MAX_MESSAGES = 20
 MAX_CHARS = 4096
-RATE = 20
 TOOL_RESULT_LIMIT = 12000
 
 
@@ -51,7 +48,25 @@ TOOLS = [
         "\"policy\":{\"name\":\"egress\",\"tenant\":\"ops\",\"cidr\":\"10.0.0.0/8\",\"ports\":[443]}}, {\"action\":\"release\",\"devices\":[\"d1\"]}, "
         "{\"action\":\"steer\",\"devices\":[\"d1\"],\"ruleset\":\"ai-gateway\",\"stage\":\"shadow\"} or {\"action\":\"unsteer\",\"devices\":[\"d1\"]}.",
         {"spec": {"type": "object"}}, ["spec"]),
+    _fn("drift_report", "Desired versus observed isolation, steering and services; unknown and simulated are not in-sync.",
+        {"device": {"type": "string", "description": "Optional device id"}}),
+    _fn("pending_plans", "Admins only: plans waiting to be applied, with approval and window state."),
+    _fn("review_plan", "Admins only: local risk findings for a pending plan.", {"plan": {"type": "string"}}, ["plan"]),
+    _fn("maintenance_windows", "Maintenance windows and whether each is open now, and active alert silences."),
+    _fn("device_groups", "Saved device groups and their current members."),
+    _fn("audit_search", "Search the audit trail, newest first.", {"q": {"type": "string"}, "actor": {"type": "string"},
+        "action": {"type": "string", "description": "An action or prefix such as plan."}, "since": {"type": "string", "description": "ISO-8601"}}),
+    _fn("similar_incidents", "Earlier incidents like one incident, with how long they took and their notes.",
+        {"incident": {"type": "string"}}, ["incident"]),
+    _fn("incident_correlations", "Active incidents that may belong together."),
+    _fn("noise_report", "Rules that keep opening and clearing on their own, with suggested changes.", {"days": {"type": "integer"}}),
+    _fn("draft_change", "Admins only: check a proposed change and show it to the operator. It is never applied by you. kind is silence "
+        "(id null; body rule, device, hours, reason), window (body devices plus weekly {days,start,end} or start and end), alert_rule "
+        "(id is the rule; body enabled, threshold or severity) or steering_set (body description, default, rules).",
+        {"kind": {"type": "string", "enum": ["silence", "window", "alert_rule", "steering_set"]}, "id": {"type": "string"},
+         "body": {"type": "object"}}, ["kind", "body"]),
 ]
+ADMIN_TOOLS = {"draft_plan", "draft_change", "pending_plans", "review_plan"}
 
 
 def _compact_device(d):
@@ -120,9 +135,37 @@ class CopilotMixin:
                     "matches": v["matches"][:50]}
         if name == "posture":
             return self.ai_posture()
+        if name in ADMIN_TOOLS and role != "admin":
+            raise Problem("This tool requires an administrator", 403)
+        if name == "drift_report":
+            report = self.drift()
+            if args.get("device"):
+                return [d for d in report["devices"] if d["id"] == args["device"]]
+            return {"summary": report["summary"], "devices": [d for d in report["devices"] if d["status"] != "none"][:50]}
+        if name == "pending_plans":
+            return [{k: p.get(k) for k in ("id", "spec", "mode", "blockers", "creator", "approval", "approval_required", "windows", "expires")}
+                    for p in self.pending_plans()[:20]]
+        if name == "review_plan":
+            return self.review_plan(str(args.get("plan")))
+        if name == "maintenance_windows":
+            return {"windows": self.windows(), "silences": self.silences()}
+        if name == "device_groups":
+            return self.groups()[:100]
+        if name == "audit_search":
+            query = {k: str(args[k]) for k in ("q", "actor", "action", "since") if args.get(k)}
+            return [{k: e.get(k) for k in ("seq", "time", "actor", "action", "detail")}
+                    for e in self.audit_search({**query, "limit": 40})["events"]]
+        if name == "similar_incidents":
+            return self.similar_incidents(str(args.get("incident")))
+        if name == "incident_correlations":
+            return self.incident_correlations()
+        if name == "noise_report":
+            report = self.noise_report(args.get("days") or 7)
+            return {**report, "items": [{k: v for k, v in i.items() if k != "draft"} | {"suggested": (i["draft"] or {}).get("after")}
+                                        for i in report["items"]]}
+        if name == "draft_change":
+            return {**self.preview_change(args.get("kind"), args.get("id") or None, args.get("body")), "source": "model", "suggestion": True}
         if name == "draft_plan":
-            if role != "admin":
-                raise Problem("Drafting plans requires an admin", 403)
             p = self.plan(actor, args.get("spec"))
             with self.transaction():
                 self.event(actor, "copilot.plan-drafted", {"plan": p["id"], "action": p["spec"]["action"], "devices": p["spec"]["devices"]})
@@ -141,19 +184,12 @@ class CopilotMixin:
             raise Problem("The last message must come from the user")
         if not self.llm:
             raise Problem("The copilot needs an LLM; set DUVORA_AI_URL and DUVORA_AI_MODEL", 503)
-        now = time.time()
-        with self.lock:
-            calls = self.copilot_calls.setdefault(actor, deque())
-            while calls and now - calls[0] > 60:
-                calls.popleft()
-            if len(calls) >= RATE:
-                raise Problem("Copilot rate limit reached; try again in a minute", 429)
-            calls.append(now)
+        self.model_rate(actor)
         red = self.redactor()
         convo = [{"role": "system", "content": SYSTEM + f" The operator's role is {role}."
-                  + (" Only admins can draft plans; do not offer to." if role != "admin" else "")}]
+                  + (" Only admins can draft plans or changes; do not offer to." if role != "admin" else "")}]
         convo += [{"role": m["role"], "content": red.redact(m["content"])} for m in messages]
-        used, plans, reply = [], [], None
+        used, plans, drafts, reply = [], [], [], None
         for _ in range(MAX_STEPS):
             try:
                 msg = self.llm.chat(convo, tools=TOOLS)
@@ -173,14 +209,16 @@ class CopilotMixin:
                     result, ok = self.tool(actor, role, name, args), True
                     if name == "draft_plan":
                         plans.append(result)
+                    elif name == "draft_change":
+                        drafts.append(result)
                 except (Problem, ValueError, TypeError) as exc:
                     result, ok = {"error": str(exc)}, False
                 used.append({"name": name, "ok": ok})
-                text = red.redact(canonical(result))
+                text = canonical(red.redact_value(clean(result)))
                 convo.append({"role": "tool", "tool_call_id": call.get("id") or name, "name": name,
-                              "content": "<data>" + (text if len(text) <= TOOL_RESULT_LIMIT else text[:TOOL_RESULT_LIMIT] + " …truncated") + "</data>"})
+                              "content": fence("data", text if len(text) <= TOOL_RESULT_LIMIT else text[:TOOL_RESULT_LIMIT] + " …truncated")})
         if reply is None:
             reply = "I could not finish within the tool budget; try a narrower question."
         with self.transaction():
             self.event(actor, "copilot.asked", {"chars": len(messages[-1]["content"]), "tools": [u["name"] for u in used]})
-        return {"reply": red.restore(reply).strip()[:8000], "tools": used, "plans": plans, "model": self.llm.model}
+        return {"reply": red.restore(reply).strip()[:8000], "tools": used, "plans": plans, "drafts": drafts, "model": self.llm.model}

@@ -14,6 +14,7 @@ export const PAGES = [
   'operations',
   'approvals',
   'maintenance',
+  'assist',
   'ai-traffic',
   'threats',
   'playbooks',
@@ -57,6 +58,7 @@ export const navGroups: NavGroup[] = [
       { page: 'operations', label: 'Operations', blurb: 'Durable jobs, workflow steps, and eligible rollback.' },
       { page: 'approvals', label: 'Approvals', blurb: 'Plans waiting to be applied, and two-person approval.' },
       { page: 'maintenance', label: 'Maintenance', blurb: 'Maintenance windows that gate apply, and alert silences.' },
+      { page: 'assist', label: 'Draft changes', blurb: 'Describe a change in words, and quiet noisy alerts. Drafts only.' },
     ],
   },
   {

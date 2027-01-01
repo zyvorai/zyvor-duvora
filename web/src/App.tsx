@@ -15,6 +15,7 @@ import Agents from './pages/Agents';
 import AiTraffic from './pages/AiTraffic';
 import AlertRules from './pages/AlertRules';
 import Approvals from './pages/Approvals';
+import Assist from './pages/Assist';
 import Audit from './pages/Audit';
 import Capabilities from './pages/Capabilities';
 import Config from './pages/Config';
@@ -119,6 +120,12 @@ export const pageHero: Record<Page, { eyebrow: string; title: string; lede: stri
     eyebrow: 'Change control',
     title: 'Change on your schedule.',
     lede: 'Maintenance windows limit when plans apply to a device. Silences quiet alerts you already know about, with an expiry and a reason.',
+    tint: 'purple',
+  },
+  assist: {
+    eyebrow: 'Assistance',
+    title: 'Say it, then check it.',
+    lede: 'Describe a silence, window, rule change or steering set. Duvora drafts it and shows the difference; an administrator decides.',
     tint: 'purple',
   },
   groups: {
@@ -306,6 +313,7 @@ function Console({
     operations: <Operations />,
     approvals: <Approvals />,
     maintenance: <Maintenance />,
+    assist: <Assist />,
     groups: <Groups />,
     drift: <Drift />,
     config: <Config />,
