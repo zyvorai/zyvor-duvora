@@ -223,6 +223,11 @@
 .dv-copilot-input { display: flex; gap: 8px; }
 .dv-copilot-input input { flex: 1; min-width: 0; }
 .dv-hyp { display: grid; gap: 10px; margin: 12px 0; }
+.dv-intent { flex: 1 1 420px; }
+.dv-review { margin-top: 12px; }
+.dv-review ul { list-style: none; padding-left: 0; }
+.dv-review li { margin: 6px 0; }
+.dv-report { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow-y: auto; font-size: 13px; margin-top: 12px; }
 .dv-hyp p { margin: 4px 0 0; color: var(--text-secondary); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

@@ -11,7 +11,8 @@
 | Alert rules and incidents | Working; twenty-five built-in rules, auto-resolve | Unit/browser tested |
 | Anomaly detection, new egress destinations, threshold forecasts | Working; local EWMA baselines and linear fits, no external calls | Unit tested; live on native-agent telemetry (forecasts need temperature or link speed, which eBPF-only nodes do not report) |
 | Allow-list suggestions, incident evidence and hypotheses | Working; local, scored with the plan's flow replay | Unit/browser tested; live on native-agent flows and incidents |
-| LLM explanations, briefing summary, ops copilot | Working with any OpenAI-compatible API; optional, read-only plus admin plan drafts, never applies | Fake-model tests (tool loop, roles, redaction, fallback); no model bundled |
+| LLM explanations, briefing summary, ops copilot | Working with any OpenAI-compatible API; optional, read-only plus admin plan and change drafts, never applies | Fake-model tests (tool loop, roles, redaction, fencing, fallback); no model bundled, not run against a real model |
+| Plain-language drafts, plan risk review, incident correlation and reports, noise advisor | Working; local, with an optional model for drafting and summaries; suggestions only | Unit/HTTP/browser tested with a fake model or none |
 | Scorecard, shift briefing, topology | Working | Unit/browser tested |
 | Housekeeping (plans, audit, samples, incidents, sessions) and online backup | Working | Unit tested |
 | Maintenance windows, alert silences, device labels and groups | Working; windows gate plan apply only | Unit tested |
@@ -20,7 +21,7 @@
 | Drift report (desired against observed) | Working; read-only; simulated devices are never in sync | Unit/browser tested with constructed observations; not with a live agent |
 | Configuration export, dry-run diff and import | Working; never deletes or applies | Unit/browser tested |
 | API token expiry | Working | Unit/browser tested |
-| Two-person plan approval | Working; off by default (`DUVORA_TWO_PERSON=1`) | Unit tested |
+| Two-person plan approval | Working; off by default (`DUVORA_TWO_PERSON=1`) | Unit/browser tested |
 | Simulator inventory | Working, explicitly labeled | Tested |
 | Simulation service lifecycle | Records desired image and modeled running state | Tested; no containers launched |
 | Simulation isolation | Device allow-list model | IPv4/IPv6 and release tested; no packets filtered |

@@ -91,6 +91,13 @@ Duvora's own TCX and tracepoint programs, loaded through libbpf. [eBPF](docs/EBP
 Flags prompt injection, secrets and personal data in sampled LLM traffic; shadow-AI discovery and artifact scans. [AI](docs/AI.md)
 
 </td>
+<td width="50%" valign="top">
+
+**Assistance, never autopilot**
+
+Describe a change and review the draft; plan risk review, incident history and noise advice. A person applies. [AI](docs/AI.md)
+
+</td>
 </tr>
 </table>
 

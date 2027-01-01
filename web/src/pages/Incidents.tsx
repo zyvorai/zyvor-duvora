@@ -3,11 +3,12 @@
 
 import { useState } from 'react';
 import { api } from '../api';
+import IncidentAssist from '../components/IncidentAssist';
 import IncidentPanel from '../components/IncidentPanel';
 import { Badge, Empty, Metrics, Section, Table, severityTone } from '../components/kit';
 import { ago, when } from '../lib/format';
 import { useFleet, useResource } from '../store';
-import type { Explanation, Incident } from '../types';
+import type { Correlations, Explanation, Incident } from '../types';
 
 const CONFIDENCE = { high: 'bad', medium: 'warn', low: 'idle' } as const;
 
@@ -58,6 +59,8 @@ export default function Incidents() {
   const { data, reload } = useResource<Incident[]>(`incidents?state=${filter}`, 5000, [filter]);
   const { data: all } = useResource<Incident[]>('incidents?state=active', 5000);
   const active = all || [];
+  const { data: correlated } = useResource<Correlations>('incidents/correlations', 15000);
+  const [history, setHistory] = useState<string | null>(null);
 
   async function act(id: string, action: 'ack' | 'resolve') {
     try {
@@ -84,6 +87,18 @@ export default function Incidents() {
           ]}
         />
       </section>
+      {correlated && correlated.groups.length > 0 && (
+        <Section eyebrow="SUGGESTION" title="These may belong together" lede={correlated.note}>
+          <ul>
+            {correlated.groups.map((g) => (
+              <li key={g.incidents[0].id}>
+                {g.incidents.map((i) => i.title).join('; ')}
+                <small className="dv-sub">{g.shared.join(', ')}</small>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       <Section
         eyebrow="INCIDENTS"
         title="Incident list"
@@ -134,6 +149,9 @@ export default function Incidents() {
                   <button type="button" className="btn-secondary" onClick={() => setOpened(i.id)} aria-pressed={opened === i.id}>
                     Timeline
                   </button>
+                  <button type="button" className="btn-secondary" onClick={() => setHistory(i.id)} aria-pressed={history === i.id}>
+                    Similar
+                  </button>
                   {isAdmin && i.state === 'open' && (
                     <button type="button" className="btn-secondary" onClick={() => act(i.id, 'ack')}>
                       Acknowledge
@@ -154,6 +172,7 @@ export default function Incidents() {
         )}
       </Section>
       {opened && <IncidentPanel key={opened} id={opened} onClose={() => setOpened(null)} onChange={() => void reload()} />}
+      {history && <IncidentAssist key={history} id={history} onClose={() => setHistory(null)} />}
       {explaining && <Explain key={explaining} id={explaining} onClose={() => setExplaining(null)} />}
     </div>
   );

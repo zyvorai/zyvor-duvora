@@ -767,7 +767,58 @@ export interface CopilotReply {
   reply: string;
   tools: { name: string; ok: boolean }[];
   plans: CopilotPlan[];
+  drafts?: Draft[];
   model: string;
+}
+
+/** A suggested change, checked by the server and not yet written. */
+export interface Draft {
+  kind: 'silence' | 'window' | 'alert_rule' | 'steering_set';
+  id: string | null;
+  body: Record<string, unknown>;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown>;
+  warnings: string[];
+  digest: string;
+  source: 'model' | 'built-in';
+}
+
+export type RiskLevel = 'high' | 'medium' | 'low' | 'none';
+export interface PlanReview {
+  level: RiskLevel;
+  findings: { severity: 'high' | 'medium' | 'low' | 'info'; id: string; text: string }[];
+  narrative: string;
+  narrative_source: 'template' | 'llm';
+  narrative_error?: string;
+}
+
+export interface NoiseReport {
+  note: string;
+  items: { rule: string; target: string; summary: string; advice: string; draft: Draft | null }[];
+}
+
+export interface Correlations {
+  note: string;
+  groups: { first_opened: number; shared: string[]; incidents: { id: string; title: string }[] }[];
+}
+
+export interface SimilarIncidents {
+  similar: {
+    id: string;
+    title: string;
+    state: string;
+    opened: number;
+    why: string[];
+    resolved_by: string | null;
+    duration_seconds: number | null;
+    notes: string[];
+  }[];
+}
+
+export interface Postmortem {
+  markdown: string;
+  source: 'template' | 'llm';
+  error?: string;
 }
 
 export interface TopologyNode {

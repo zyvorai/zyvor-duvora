@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useFleet, useResource } from '../store';
 import type { AiStatus, CopilotMessage, CopilotPlan, CopilotReply } from '../types';
+import DraftCard from './DraftCard';
 import { Badge } from './kit';
 
-type Turn = CopilotMessage & { tools?: CopilotReply['tools']; plans?: CopilotPlan[] };
+type Turn = CopilotMessage & { tools?: CopilotReply['tools']; plans?: CopilotPlan[]; drafts?: CopilotReply['drafts'] };
 
 const STARTERS = ['What needs attention right now?', 'Explain the newest incident.', 'Suggest an allow-list for a node in shadow.'];
 
@@ -21,7 +22,10 @@ export default function Copilot() {
   const { data: ai } = useResource<AiStatus>(open ? 'ai' : null);
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [turns, busy]);
+  // A block body: newer browsers return a promise from scrollIntoView, which React would call as a cleanup.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [turns, busy]);
 
   async function ask(question: string) {
     const q = question.trim();
@@ -33,7 +37,7 @@ export default function Copilot() {
     setBusy(true);
     try {
       const r = await api<CopilotReply>('copilot', 'POST', { messages: next.slice(-20).map(({ role, content }) => ({ role, content: content.slice(0, 4000) })) });
-      setTurns([...next, { role: 'assistant', content: r.reply || '(no answer)', tools: r.tools, plans: r.plans }]);
+      setTurns([...next, { role: 'assistant', content: r.reply || '(no answer)', tools: r.tools, plans: r.plans, drafts: r.drafts }]);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -89,6 +93,9 @@ export default function Copilot() {
                     ))}
                   </div>
                 )}
+                {t.drafts?.map((d) => (
+                  <DraftCard key={d.digest} draft={d} />
+                ))}
                 {t.plans?.map((p) => (
                   <div key={p.id} className="dv-plan">
                     <Badge tone={p.blockers.length ? 'bad' : 'info'}>{p.mode}</Badge>

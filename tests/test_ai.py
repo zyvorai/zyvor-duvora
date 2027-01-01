@@ -412,7 +412,7 @@ class CopilotTests(Base):
                      {"messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]}):
             with self.assertRaises(Problem):
                 self.app.dispatch("POST", "/api/v1/copilot", "alice", "admin", body)
-        self.store.copilot_calls["alice"] = __import__("collections").deque([time.time()] * 20)
+        self.store.model_calls["alice"] = __import__("collections").deque([time.time()] * 20)
         with self.assertRaises(Problem) as ctx:
             self.ask()
         self.assertEqual(ctx.exception.status, 429)

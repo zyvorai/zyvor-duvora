@@ -28,8 +28,11 @@ from .netra import FLOW_WINDOW
 from .history import SAMPLE_RETENTION, HistoryMixin
 from .insights import InsightsMixin
 from .copilot import CopilotMixin
+from .correlate import CorrelateMixin
+from .drafts import DraftsMixin
 from .llm import AiMixin
 from .reports import ReportsMixin
+from .review import ReviewMixin
 from .aiassets import AiAssetsMixin
 from .aiprotect import AiProtectMixin
 from .budget import BudgetMixin, budget_blockers, validate_resources
@@ -53,7 +56,8 @@ class Refused(Problem):
 
 class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, InsightsMixin, AiMixin, CopilotMixin, SteeringMixin,
             AiProtectMixin, AiAssetsMixin, BudgetMixin, ScannerMixin, IntelMixin, PlaybooksMixin, IdentityMixin, SiemMixin,
-            ChangeControlMixin, GroupsMixin, IncidentNotesMixin, AuditMixin, ConfigMixin, DriftMixin):
+            ChangeControlMixin, GroupsMixin, IncidentNotesMixin, AuditMixin, ConfigMixin, DriftMixin,
+            DraftsMixin, ReviewMixin, CorrelateMixin):
     def __init__(self, path, demo=False):
         self.lock = threading.RLock()
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)

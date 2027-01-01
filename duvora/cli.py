@@ -260,6 +260,17 @@ def build_parser():
     tk = sub.add_parser("tokens", help="Your personal API tokens")
     tk.add_argument("action", nargs="?", default="list", choices=["list", "create", "revoke"])
     tk.add_argument("--name", default="automation"); tk.add_argument("--days", type=int); tk.add_argument("--id")
+    dr = sub.add_parser("draft", help="Describe a change in words; shows a draft and changes nothing")
+    dr.add_argument("intent", nargs="+")
+    dr.add_argument("--out", help="Write the draft here, to apply with `draft-apply`")
+    sub.add_parser("draft-apply", help="Apply a reviewed draft file (admin)").add_argument("file")
+    pr = sub.add_parser("plan-review", help="Risk findings for a pending plan (admin)")
+    pr.add_argument("plan_id"); pr.add_argument("--llm", action="store_true", help="Add a model-written summary")
+    sub.add_parser("similar", help="Earlier incidents like this one").add_argument("incident_id")
+    sub.add_parser("correlations", help="Active incidents that may belong together")
+    pm = sub.add_parser("postmortem", help="Draft a post-incident report")
+    pm.add_argument("incident_id"); pm.add_argument("--llm", action="store_true", help="Add a model-written summary")
+    sub.add_parser("noise", help="Noisy rules and suggested changes").add_argument("--days", type=int, default=7)
     sub.add_parser("drift", help="Desired versus observed isolation, steering and services")
     cf = sub.add_parser("config", help="Configuration as JSON: export, dry-run diff, import")
     cf.add_argument("action", choices=["export", "diff", "import"])
@@ -378,6 +389,29 @@ def run_config(args, call):
     return call("/api/v1/config/import", {"config": config, "digest": args.digest})
 
 
+def run_assist(args, call):
+    c = args.command
+    if c == "draft":
+        draft = call("/api/v1/ai/draft", {"intent": " ".join(args.intent)})
+        if args.out:
+            with open(args.out, "w") as f:
+                json.dump(draft, f, indent=2)
+        return draft
+    if c == "draft-apply":
+        draft = body_file(args.file)
+        return call("/api/v1/ai/draft/apply", {k: draft.get(k) for k in ("kind", "id", "body", "digest")})
+    if c == "plan-review":
+        return call(f"/api/v1/plans/{quote(args.plan_id)}/review" + ("?llm=1" if args.llm else ""))
+    if c == "similar":
+        return call(f"/api/v1/incidents/{quote(args.incident_id)}/similar")
+    if c == "correlations":
+        return call("/api/v1/incidents/correlations")
+    if c == "postmortem":
+        report = call(f"/api/v1/incidents/{quote(args.incident_id)}/postmortem" + ("?llm=1" if args.llm else ""))
+        return report["markdown"]
+    return call("/api/v1/ai/noise" + query(days=args.days))
+
+
 def run(args, token):
     call = lambda path, body=None, method=None: request(args.url, token, path, body, method)
     c = args.command
@@ -391,6 +425,8 @@ def run(args, token):
         return run_control(args, call)
     if c in {"audit", "audit-verify", "incident", "note", "assign"}:
         return run_records(args, call)
+    if c in {"draft", "draft-apply", "plan-review", "similar", "correlations", "postmortem", "noise"}:
+        return run_assist(args, call)
     if c in {"drift", "tokens", "config"}:
         return run_config(args, call)
     if c == "rollback":
@@ -459,6 +495,8 @@ def run(args, token):
         for plan in reply["plans"]:
             lines.append(f"\nDrafted plan {plan['id']} ({plan['mode']}); review, then: duvoractl apply {plan['id']} --confirm '{plan['confirmation']}'"
                          + (f"\n  blocked: {'; '.join(plan['blockers'])}" if plan["blockers"] else ""))
+        for draft in reply.get("drafts", []):
+            lines.append(f"\nSuggested {draft['kind']} {draft['id'] or ''} (not applied): {json.dumps(draft['after'])}")
         return "\n".join(lines)
     if c in {"steering", "steer", "unsteer", "bypass", "verdicts", "flow", "steer-suggest", "budget"}:
         return run_steering(args, call)

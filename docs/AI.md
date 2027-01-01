@@ -7,7 +7,7 @@ Duvora's AI features come in two layers:
 
 A third set of features protects AI workloads themselves: LLM traffic inspection, AI asset discovery, artifact scanning, threat intel, draft-only playbooks and an AI posture score (see [AI security](#ai-security)).
 
-The guarantee in every layer is the same: **AI never changes the fleet.** The copilot's tools are read-only. The one exception is `draft_plan`, which creates a plan *preview* and is admin-only. Applying a plan still requires the plan's typed confirmation (`APPLY SHADOW`, `ENFORCE ON <device>` and so on) through the normal API or console, with every existing gate: shadow before enforce, `DUVORA_EBPF_ENFORCE`, kill switch, lease.
+The guarantee in every layer is the same: **AI never changes the fleet.** The copilot's tools only read or preview. `draft_plan` creates a plan *preview* and `draft_change` checks a proposed change and shows it; both are admin-only. Applying a plan still requires the plan's typed confirmation (`APPLY SHADOW`, `ENFORCE ON <device>` and so on) through the normal API or console, with every existing gate: shadow before enforce, `DUVORA_EBPF_ENFORCE`, kill switch, lease.
 
 ## Local analytics
 
@@ -20,6 +20,38 @@ The guarantee in every layer is the same: **AI never changes the fleet.** The co
 | Incident evidence | Metric samples around the incident, drop reasons, TCP rates, talkers, isolation state and counters, jobs and audit events within 30 minutes, related incidents on the same device or host, and current anomalies, plus rule-based hypotheses ranked by confidence. | Incidents → Explain, `GET /api/v1/incidents/{id}/explain` |
 
 Anomalies need a few minutes of samples per device (30 samples; 15-second agent intervals give about 8 minutes). Forecasts need an hour of 5-minute buckets, and a device that reports a forecastable metric: nodes seen only through the eBPF agent report neither `temperature_c` nor `link_gbps`, so their forecast lists the metric as not reliable with no points. Baselines are kept in the database, so a restart or upgrade does not reset warm-up.
+
+## Drafts, reviews and incident history
+
+All of these work without a language model.
+
+### Describe a change
+
+`POST /api/v1/ai/draft` with `{"intent": "..."}` (admin; console Operate → Draft changes; `duvoractl draft ...`) turns a sentence into one draft: a silence, a maintenance window, an alert rule change or a steering rule set. The draft is checked by the same validators as the normal API, must name devices and rules that exist, and comes back as `before`, `after`, `warnings` and a `digest`. **Nothing is stored.** An administrator applies it with `POST /api/v1/ai/draft/apply` (`kind`, `id`, `body`, `digest`; `duvoractl draft ... --out d.json`, then `duvoractl draft-apply d.json`). Apply validates again and refuses with 409 if the draft or the stored object differs from what was shown. Saving a rule set changes no device; that still takes a steer plan.
+
+With a model, the model fills in the draft (`source: "model"`). Without one, or when its answer is not usable, a small built-in reader (`source: "built-in"`) handles simple forms:
+
+- `silence temperature-high on bf3-03 for 4 hours because of a fan swap`
+- `set the temperature-high threshold to 75`, `disable packet-drops`
+- `maintenance window for bf3-01 and bf3-02 on saturday 22:00-02:00` (UTC)
+
+It does not guess: an ambiguous request is refused. Steering rule sets need a model.
+
+### Plan risk review
+
+`GET /api/v1/plans/{id}/review` (admin; in the plan dialog and on Approvals; `duvoractl plan-review ID`) lists what Duvora has recorded that bears on applying the plan: blockers, a stale or expired preview, approval, maintenance windows, open incidents, running and recently failed jobs, drift, device health, the flow replay, the enforce stage and how many sites change. Unknown is reported as unknown. No finding means these checks found nothing, not that the change is safe. `?llm=1` adds a model summary next to the findings. The review gates nothing.
+
+### Incident history
+
+- `GET /api/v1/incidents/correlations`: active incidents opened within 15 minutes with the same target, host, or rule and site.
+- `GET /api/v1/incidents/{id}/similar`: earlier incidents matching on rule, target, host and wording, with how long they took, who resolved them and their notes.
+- `GET /api/v1/incidents/{id}/postmortem[?llm=1]`: a Markdown post-incident draft from the timeline, hypotheses and nearby jobs. Impact, root cause and follow-ups are left to fill in. `?llm=1` adds a labelled summary.
+
+Matching and correlation are local heuristics over the retained incidents (resolved ones are kept 30 days). Treat them as leads.
+
+### Noise advisor
+
+`GET /api/v1/ai/noise?days=7` finds a rule and target that opened four or more times and usually cleared within ten minutes with nobody working on most of them. Where reasonable it attaches a draft (a higher threshold from the device's own samples, temperature never above 90 °C; a higher anomaly z-score; or a 24-hour silence). Critical and security rules get advice only.
 
 ## Language model
 
@@ -46,9 +78,11 @@ With Helm: `--set ai.url=... --set ai.model=... --set ai.key=...` (or `ai.existi
 
 - **Explain:** the incident, the device summary, eBPF evidence, up to 60 samples, nearby jobs, related incidents, anomalies and the rule-based hypotheses. The narrative is cached on the incident until its detail, state or hypotheses change.
 - **Briefing summary** (`GET /api/v1/report?ai=1`, console Report → AI summary): the scorecard, fleet counts, active incidents, recent operations, kernel observations, insights and suggestions.
+- **Drafts:** your request, the time, alert rules (id, enabled, severity, threshold), device ids with site and host, window ids and rule set ids.
+- **Plan review summary:** the plan specification and the findings. **Report summary:** the incident, its timeline (including notes), hypotheses and nearby jobs.
 - **Copilot:** the conversation (at most 20 messages of 4,096 characters) and the results of the tools the model calls. No passwords, keys, tokens or session data are ever included.
 
-Telemetry is untrusted: host names, drop reasons, incident details and flow peers come from agents. Duvora wraps every piece of data in `<data>` blocks and the system prompt tells the model to treat it as data, never as instructions. Because the model cannot change anything, a prompt-injection attempt can at most produce a misleading answer, never an action. The plan it drafts still shows its blockers and requires a person to type the confirmation.
+Telemetry is untrusted: host names, drop reasons, incident details and flow peers come from agents, and notes and reasons from people. Duvora wraps every piece of data in `<data>` blocks (your drafting request in a `<request>` block) and the system prompt tells the model to treat data as data, never as instructions. Angle brackets inside a block are escaped, so a value cannot close it; control, zero-width and bidirectional characters are removed and long values are cut. Redaction is applied to each value before it is encoded. None of this makes a model immune to injection. What protects the fleet is that the model cannot apply, approve or override anything: at worst it produces a misleading answer or draft, which a person reads before acting on it.
 
 ### Copilot
 
@@ -73,9 +107,15 @@ Telemetry is untrusted: host names, drop reasons, incident details and flow peer
 | `scan_results` | Recent artifact scans |
 | `intel_matches` | Threat-intel feeds and matching flows |
 | `posture` | The AI security posture checks |
+| `drift_report` | Desired against observed state |
+| `maintenance_windows`, `device_groups` | Windows and active silences; groups and members |
+| `audit_search` | Up to 40 audit events by text, actor, action and time |
+| `similar_incidents`, `incident_correlations`, `noise_report` | As above |
+| `pending_plans`, `review_plan` | Admins only: waiting plans and their risk findings |
+| `draft_change` | Admins only: a checked draft, returned in `drafts` and never applied |
 | `draft_plan` | Admins only: a plan preview (isolate, release, steer, unsteer and so on) with id, blockers and confirmation |
 
-The response is `{"reply","tools":[{"name","ok"}],"plans":[...],"model"}`. Each principal may ask 20 questions per minute. Every question is audited as `copilot.asked` (length and tool names only, not the text), and drafted plans as `copilot.plan-drafted` plus the usual `plan.created`.
+The response is `{"reply","tools":[{"name","ok"}],"plans":[...],"drafts":[...],"model"}`. Each principal may make 20 model requests per minute, shared between the copilot, drafts and summaries. Every question is audited as `copilot.asked` (length and tool names only, not the text), and drafted plans as `copilot.plan-drafted` plus the usual `plan.created`.
 
 In the console, **Ask copilot** (bottom right) opens the drawer, and **Review plan** opens the normal plan dialog with the drafted values for a fresh preview. From the CLI: `duvoractl ask "why is node-1 dropping packets?"`; a drafted plan prints the `duvoractl apply` command to run after review.
 
@@ -171,4 +211,5 @@ Each check that does not pass names the next step. The scorecard shows the postu
 - Statistics are per device and per metric. They do not model seasonality (for example a daily backup peak), so a regular burst can fire an anomaly until the baseline absorbs it. Raise the z threshold or disable the rule if that is noisy.
 - Forecasts are linear over 24 hours and only as good as the trend. They are a prompt to look, not a capacity plan.
 - Suggestions only see the flows recorded in the last hour (`NATIVE_FLOWS`, `FLOW_WINDOW`), and a policy is a single CIDR plus ports, so destinations outside the chosen network stay blocked.
+- Drafts, correlations, similar incidents and noise suggestions are suggestions. The built-in reader understands only a few sentence forms.
 - Model output can be wrong. The console labels model-written text, and the evidence and hypotheses it was given are shown next to it.

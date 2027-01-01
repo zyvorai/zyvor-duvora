@@ -31,7 +31,7 @@ async function menu(page, group, item) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (msg) => {
-    if (msg.type() === 'error' && !/status of 401/.test(msg.text())) errors.push(msg.text());
+    if (msg.type() === 'error' && !/status of (401|503)/.test(msg.text())) errors.push(msg.text());
   });
   fs.mkdirSync('test-results', { recursive: true });
 
@@ -135,6 +135,13 @@ async function menu(page, group, item) {
   // Without a language model the copilot opens but explains that none is configured.
   await page.getByRole('button', { name: 'Ask copilot' }).click();
   await page.getByRole('complementary', { name: 'Ops copilot' }).getByText('No language model configured').waitFor();
+  // Asking twice re-renders the conversation; the panel once blanked the page here.
+  for (const question of ['what is open?', 'and now?']) {
+    await page.locator('#copilot-q').fill(question);
+    await page.getByRole('button', { name: 'Send' }).click();
+    await page.getByRole('complementary', { name: 'Ops copilot' }).getByText('The copilot needs an LLM', { exact: false }).waitFor();
+    await page.getByRole('complementary', { name: 'Ops copilot' }).getByText(question, { exact: true }).waitFor();
+  }
   await page.getByRole('button', { name: 'Close copilot' }).click();
 
   await menu(page, 'Monitor', 'Alert rules');
@@ -192,9 +199,12 @@ async function menu(page, group, item) {
   await page.getByText('bf3-02 is outside its maintenance window.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Apply simulation', exact: true }).isDisabled(), true);
   await shot(page, 'plan-outside-window');
+  await page.getByRole('region', { name: 'Plan risk review' }).getByText(/Outside the maintenance window: bf3-02/).waitFor();
   await page.getByRole('button', { name: 'Close dialog' }).click();
   await menu(page, 'Operate', 'Approvals');
   await page.getByRole('table', { name: 'Pending plans' }).getByText('outside window').first().waitFor();
+  await page.getByRole('table', { name: 'Pending plans' }).getByRole('button', { name: 'Review' }).first().click();
+  await page.getByRole('region', { name: 'Plan risk review' }).waitFor();
   await shot(page, 'approvals');
 
   await menu(page, 'Monitor', 'Incidents');
@@ -204,6 +214,25 @@ async function menu(page, group, item) {
   await page.getByRole('button', { name: 'Add note' }).click();
   await page.getByRole('table', { name: 'Incident timeline' }).getByText('Fan replacement is booked').waitFor();
   await shot(page, 'incident-timeline');
+
+  await page.getByRole('row', { name: /Device health degraded on bf3-03/ }).getByRole('button', { name: 'Similar' }).click();
+  await page.getByText('No similar earlier incident is retained.').waitFor();
+  await page.getByRole('button', { name: 'Draft report' }).click();
+  await page.getByLabel('Post-incident report draft').getByText('Fan replacement is booked').waitFor();
+  await shot(page, 'incident-report');
+
+  // A described change is only a draft until it is applied.
+  await menu(page, 'Operate', 'Draft changes');
+  await page.getByLabel('Change request').fill('silence packet-drops on bf3-04 for 2 hours because of a cable swap');
+  await page.getByRole('button', { name: 'Draft', exact: true }).click();
+  const card = page.getByRole('group', { name: 'Suggested change' });
+  await card.getByText('Read by the built-in rules.', { exact: false }).waitFor();
+  assert.equal(await page.evaluate(() => fetch('/api/v1/silences').then((r) => r.json()).then((s) => s.filter((x) => x.device === 'bf3-04').length)), 0);
+  await shot(page, 'draft');
+  await card.getByRole('button', { name: 'Apply draft' }).click();
+  await card.getByText('Applied and recorded in the audit trail.').waitFor();
+  assert.equal(await page.evaluate(() => fetch('/api/v1/silences').then((r) => r.json()).then((s) => s.filter((x) => x.device === 'bf3-04').length)), 1);
+  await page.getByRole('heading', { name: 'Alerts that keep coming back' }).waitFor();
 
   await menu(page, 'Govern', 'Audit trail');
   await page.getByText('user.created').first().waitFor();
