@@ -58,6 +58,12 @@ class Application:
         r("GET", "/ebpf", "viewer", lambda c: self.store.ebpf_overview())
         r("POST", "/ebpf/kill-switch", "admin", lambda c: self.store.kill_switch(c.actor, c.body.get("engaged")))
         r("GET", "/incidents", "viewer", lambda c: self.store.incidents(c.query.get("state")))
+        r("GET", "/incidents/{id}", "viewer", lambda c: self.store.incident_detail(c.args["id"]))
+        r("POST", "/incidents/{id}/notes", "admin", lambda c: self.store.add_note(c.actor, c.args["id"], c.body))
+        r("POST", "/incidents/{id}/assign", "admin", lambda c: self.store.assign(c.actor, c.args["id"], c.body))
+        r("GET", "/audit", "viewer", lambda c: self.store.audit_search(c.query))
+        r("GET", "/audit.csv", "viewer", lambda c: Raw(self.store.audit_csv(c.query), "text/csv; charset=utf-8", "duvora-audit.csv"))
+        r("GET", "/audit/verify", "viewer", lambda c: self.store.audit_verify(c.query.get("expect")))
         r("POST", "/incidents/{id}/{action}", "admin", lambda c: self.store.incident_action(c.actor, c.args["id"], c.args["action"]))
         r("GET", "/alert-rules", "viewer", lambda c: self.store.alert_rules())
         r("PUT", "/alert-rules/{id}", "admin", lambda c: self.store.update_rule(c.actor, c.args["id"], c.body))
@@ -72,7 +78,22 @@ class Application:
         r("GET", "/report.md", "viewer", lambda c: Raw(self.store.briefing()["markdown"], "text/markdown; charset=utf-8", "duvora-briefing.md"))
         r("GET", "/topology", "viewer", lambda c: self.store.topology())
         r("POST", "/plans", "admin", lambda c: self.store.plan(c.actor, c.body))
-        r("POST", "/plans/{id}/apply", "admin", lambda c: self.store.apply(c.actor, c.args["id"], c.body.get("confirmation")))
+        r("POST", "/plans/{id}/apply", "admin", lambda c: self.store.apply(c.actor, c.args["id"], c.body.get("confirmation"),
+                                                                           c.body.get("override_reason")))
+        # Change control: approvals, maintenance windows, alert silences, labels and groups.
+        r("GET", "/plans", "admin", lambda c: self.store.pending_plans())
+        r("POST", "/plans/{id}/approve", "admin", lambda c: self.store.approve(c.actor, c.via, c.args["id"]))
+        r("GET", "/windows", "viewer", lambda c: self.store.windows())
+        r("PUT", "/windows/{id}", "admin", lambda c: self.store.put_window(c.actor, c.args["id"], c.body))
+        r("DELETE", "/windows/{id}", "admin", lambda c: self.store.delete_window(c.actor, c.args["id"]))
+        r("GET", "/silences", "viewer", lambda c: self.store.silences())
+        r("POST", "/silences", "admin", lambda c: self.store.add_silence(c.actor, c.body))
+        r("DELETE", "/silences/{id}", "admin", lambda c: self.store.delete_silence(c.actor, c.args["id"]))
+        r("PUT", "/devices/{id}/labels", "admin", lambda c: self.store.set_labels(c.actor, c.args["id"], c.body))
+        r("GET", "/groups", "viewer", lambda c: self.store.groups())
+        r("GET", "/groups/{id}", "viewer", lambda c: self.store.group(c.args["id"]))
+        r("PUT", "/groups/{id}", "admin", lambda c: self.store.put_group(c.actor, c.args["id"], c.body))
+        r("DELETE", "/groups/{id}", "admin", lambda c: self.store.delete_group(c.actor, c.args["id"]))
         r("POST", "/jobs/{id}/rollback", "admin", lambda c: self.store.rollback(c.actor, c.args["id"]))
         r("POST", "/evaluate", "admin", lambda c: self.store.evaluate(c.body.get("device"), c.body.get("address", ""), c.body.get("port")))
         r("GET", "/users", "admin", lambda c: self.store.users())
@@ -183,6 +204,7 @@ class Application:
 
     def dispatch(self, method, path, actor, role, body=None, query=None, via="key"):
         allowed = False
+        # Routes match in registration order, so specific paths are registered before generic ones.
         for m, regex, access, fn in self.routes:
             match = regex.match(path)
             if not match:

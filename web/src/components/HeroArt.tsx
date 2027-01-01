@@ -142,6 +142,27 @@ const ART: Record<string, ReactNode> = {
       <path d="M33 29c6-1 11 3 11 10" />
     </>
   ),
+  approvals: (
+    <>
+      <circle cx="16" cy="16" r="6" />
+      <path d="M6 38c0-7 4-11 10-11s10 4 10 11" />
+      <path d="M28 20l5 5 9-11" />
+    </>
+  ),
+  maintenance: (
+    <>
+      <circle cx="24" cy="24" r="17" />
+      <path d="M24 13v11l8 5" />
+    </>
+  ),
+  groups: (
+    <>
+      <rect x="7" y="7" width="15" height="15" rx="4" />
+      <rect x="26" y="7" width="15" height="15" rx="4" />
+      <rect x="7" y="26" width="15" height="15" rx="4" />
+      <circle cx="33.500" cy="33.500" r="7.500" />
+    </>
+  ),
   capabilities: (
     <>
       <rect x="6" y="9" width="36" height="12" rx="6" />

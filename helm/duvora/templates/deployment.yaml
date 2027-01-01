@@ -162,6 +162,8 @@ spec:
             - name: DUVORA_SIEM_CA_FILE
               value: /integrations/siem-ca.crt
             {{- end }}
+            - name: DUVORA_TWO_PERSON
+              value: {{ ternary "1" "0" .Values.auth.twoPersonApproval | quote }}
             - name: DUVORA_REQUIRE_SCAN
               value: {{ ternary "1" "0" .Values.scan.required | quote }}
             - name: DUVORA_SCAN_MAX_MB

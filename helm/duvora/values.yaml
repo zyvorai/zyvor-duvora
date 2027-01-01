@@ -11,6 +11,8 @@ auth:
   keys: ""
   # Use an existing Secret instead (keys: admin-password, keys.json).
   existingSecret: ""
+  # Require a second named administrator to approve each plan before it is applied.
+  twoPersonApproval: false
 
 # Seed the fleet simulator with demo devices.
 demo: true

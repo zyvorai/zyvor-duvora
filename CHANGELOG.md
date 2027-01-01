@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Maintenance windows (weekly in UTC, or one-off) per device. Plan apply to a windowed device is refused outside its window unless an administrator gives an override reason; refusals and overrides are audited. Bypass, the kill switch and rollback are not gated.
+- Alert silences per rule, device or both, with an expiry (at most 30 days) and a reason. Silenced incidents are still recorded; they leave the open count and start no playbook.
+- Optional two-person approval (`DUVORA_TWO_PERSON=1`, Helm `auth.twoPersonApproval`): a different named administrator approves a plan before it can be applied. Off by default.
+- Device labels and saved groups. A plan with `"group"` is expanded to explicit device ids at preview.
+- Console: Approvals, Maintenance and Groups pages. CLI: `plans`, `approve`, `windows`, `silences`, `groups`, `label`, `apply --override-reason`.
+- Incidents: assignee, notes and a timeline. CLI: `incident`, `note`, `assign`.
+- Audit trail: server-side search and filters, CSV export, and a hash chain with `duvoractl audit-verify` (server or backup file). Existing rows are chained when the database is upgraded. SIEM audit events now carry `seq` and `hash`. `duvoractl audit` now searches the whole retained history.
+
 ## 0.5.0
 
 - Console design: Duvora has its own logo (a "D" drawn around a DPU die) in the nav, favicon, share cards and README graphics, replacing the Zyvor mark. The sign-in page is now a single centred column in the apple.com account style, with floating-label fields, a light/dark switch and fleet artwork. The theme follows the operating system until you pick one. Every page has a line drawing beside its title, and the footer no longer sits under the copilot button.

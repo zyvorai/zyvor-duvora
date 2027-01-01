@@ -33,6 +33,35 @@ Request bodies (POST, PUT, PATCH) must be a JSON object with `Content-Type: appl
 | POST | `/api/v1/jobs/{id}/rollback` | Admin | Eligible rollback; an eBPF isolation rollback restores the previous allow-list in shadow and never re-enforces |
 | POST | `/api/v1/evaluate` | Admin | Model-only allow/deny verdict |
 
+## Change control
+
+Every mutating route here needs an administrator and is audited. See [OPERATIONS.md](OPERATIONS.md#change-control).
+
+| Method | Endpoint | Role | Result |
+|---|---|---|---|
+| GET | `/api/v1/plans` | Admin | Unapplied, unexpired plans with `creator`, `approval`, `approval_required` and `windows` |
+| POST | `/api/v1/plans/{id}/approve` | Admin, named user | Two-person approval. 403 for the creator or a static key, 409 when the feature is off, expired or applied |
+| GET | `/api/v1/windows` | Viewer | Maintenance windows with `open` |
+| PUT, DELETE | `/api/v1/windows/{id}` | Admin | `{"name","enabled","devices":[…]}` plus `"weekly":{"days":["sat"],"start":"22:00","end":"02:00"}` (UTC) or `"start"` and `"end"` (ISO-8601 with timezone) |
+| GET | `/api/v1/silences` | Viewer | Active silences |
+| POST, DELETE | `/api/v1/silences[/{id}]` | Admin | `{"rule","device","hours","reason"}`; rule or device is required, hours at most 720 |
+| PUT | `/api/v1/devices/{id}/labels` | Admin | `{"labels":{"tier":"edge"}}`, replacing them (at most 20) |
+| GET | `/api/v1/groups`, `/api/v1/groups/{id}` | Viewer | Groups with their current `members` |
+| PUT, DELETE | `/api/v1/groups/{id}` | Admin | `{"description","devices":[…],"labels":{…}}`; members are the listed devices plus devices matching every label |
+
+A plan may give `"group":"id"` instead of `"devices"`. It is expanded when the plan is previewed; the response carries the explicit ids in `spec.devices` and `group`. The preview also returns `approval_required` and, for windowed devices, `windows`. Apply accepts `override_reason` (8–300 characters) to go ahead outside a maintenance window.
+
+## Incident work and audit trail
+
+| Method | Endpoint | Role | Result |
+|---|---|---|---|
+| GET | `/api/v1/incidents/{id}` | Viewer | `incident` and `timeline` (`time`, `actor`, `kind`, `text`); `time` is null for an acknowledgement recorded before this release |
+| POST | `/api/v1/incidents/{id}/notes` | Admin | `{"text"}` (1–2,000 characters) |
+| POST | `/api/v1/incidents/{id}/assign` | Admin | `{"assignee":"name"}`, or `null` to clear; the user must exist and be enabled |
+| GET | `/api/v1/audit?q=&actor=&action=&since=&until=&before=&limit=` | Viewer | `events` (newest first, with `seq` and `hash`) and `next_before`; `action` is a prefix, `since`/`until` are ISO-8601 or epoch seconds, limit at most 1,000 |
+| GET | `/api/v1/audit.csv` | Viewer | The same filters as CSV, at most 100,000 rows; cells that a spreadsheet would run as formulas are quoted |
+| GET | `/api/v1/audit/verify?expect=seq:hash` | Viewer | `ok`, `checked`, `head`, `pruned_through`, `problem` |
+
 ## eBPF (native agent or Netra)
 
 | Method | Endpoint | Role | Result |
@@ -191,4 +220,4 @@ Native eBPF report shape (abridged; every field is type-checked and bounded, unk
 
 Errors return `{"error":"message"}` with 400 (validation), 401 (authentication), 403 (role/identity), 404 (missing object or path), 405 (method), 409 (stale/expired/blocked/conflicting state), 413 (body size), 415 (content type), or 429 (sign-in rate limit).
 
-Apply retries return the same job. Poll the snapshot for job progress. Plans expire after 300 seconds. Jobs serialize changes per selected device. A rollback is blocked after later revisions; rollback is not a general history stack or a physical recovery mechanism. Full audit history remains in SQLite (subject to retention); snapshot/export expose only the latest 200 events.
+Apply retries return the same job. Poll the snapshot for job progress. Plans expire after 300 seconds (1,800 with two-person approval). Jobs serialize changes per selected device. A rollback is blocked after later revisions; rollback is not a general history stack or a physical recovery mechanism. Full audit history remains in SQLite (subject to retention); snapshot/export expose only the latest 200 events.

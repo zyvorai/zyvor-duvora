@@ -16,8 +16,12 @@ from contextlib import contextmanager
 from . import __version__
 from .alerts import RESOLVED_RETENTION, AlertsMixin
 from .auth import AuthMixin
+from .auditlog import AuditMixin
+from .changecontrol import APPROVAL_PLAN_TTL, ChangeControlMixin, clean_reason
 from .common import Problem, canonical, finite, name
 from .ebpf import STAGES, EbpfMixin, replay
+from .groups import GroupsMixin
+from .incidents import IncidentNotesMixin
 from .netra import FLOW_WINDOW
 from .history import SAMPLE_RETENTION, HistoryMixin
 from .insights import InsightsMixin
@@ -41,8 +45,13 @@ ACTIONS = {"isolate": {"policy", "stage"}, "release": set(), "deploy": {"service
            "steer": {"ruleset", "stage"}, "unsteer": set()}
 
 
+class Refused(Problem):
+    """An apply refused by change control; recorded in the audit trail after the transaction rolls back."""
+
+
 class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, InsightsMixin, AiMixin, CopilotMixin, SteeringMixin,
-            AiProtectMixin, AiAssetsMixin, BudgetMixin, ScannerMixin, IntelMixin, PlaybooksMixin, IdentityMixin, SiemMixin):
+            AiProtectMixin, AiAssetsMixin, BudgetMixin, ScannerMixin, IntelMixin, PlaybooksMixin, IdentityMixin, SiemMixin,
+            ChangeControlMixin, GroupsMixin, IncidentNotesMixin, AuditMixin):
     def __init__(self, path, demo=False):
         self.lock = threading.RLock()
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -59,6 +68,8 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
         """)
         self.demo = demo
         self.last_housekeeping = 0.0
+        # Before anything that records an event.
+        self.init_audit()
         self.init_siem()
         self.init_auth()
         self.init_history()
@@ -73,6 +84,9 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
         self.init_intel()
         self.init_playbooks()
         self.init_identity()
+        self.init_change_control()
+        self.init_groups()
+        self.init_incident_notes()
         if demo:
             self.seed()
 
@@ -92,8 +106,9 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
 
     def event(self, actor, action, detail):
         row = {"time": time.time(), "actor": actor, "action": action, "detail": detail}
-        self.db.execute("INSERT INTO audit(body) VALUES(?)", (canonical(row),))
-        self.export_event("audit", row)
+        seq, digest = self.append_audit(row)
+        # Sequence and hash travel with the export so a SIEM holds an outside record of the chain.
+        self.export_event("audit", {**row, "seq": seq, "hash": digest})
 
     def put(self, table, ident, body):
         assert table in {"devices", "jobs", "policies"}
@@ -139,8 +154,13 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
                 if time.time() - d["last_seen"] > 120 and d["source"] != "simulator":
                     d["health"] = "stale"
             native = any(self.native_fresh(d) for d in devices)
-            return {"version": __version__, "demo": self.demo, "devices": devices,
-                    "open_incidents": self.db.execute("SELECT count(*) FROM incidents WHERE state!='resolved'").fetchone()[0],
+            labels = self.device_labels()
+            for d in devices:
+                d["labels"] = labels.get(d["id"], {})
+            active = self.incidents("active")
+            silenced = sum("silenced" in i for i in active)
+            return {"version": __version__, "demo": self.demo, "devices": devices, "two_person": self.two_person,
+                    "open_incidents": len(active) - silenced, "silenced_incidents": silenced,
                     "policies": self.rows("policies"), "jobs": self.rows("jobs"), "netra": dict(self.netra),
                     "audit": [dict(seq=r["seq"], **json.loads(r["body"])) for r in self.db.execute("SELECT seq,body FROM audit ORDER BY seq DESC LIMIT 200")],
                     "capabilities": {"simulator": "available" if self.demo else "disabled",
@@ -263,6 +283,8 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
         return "steer" if p.get("job_mode") == "steer-native" else "netra" if p.get("netra") else "version"
 
     def plan(self, actor, spec):
+        with self.lock:
+            spec, group = self.expand_target(spec)
         spec = self.validate_spec(spec)
         with self.transaction():
             devices = [self.device(x) for x in spec["devices"]]
@@ -293,12 +315,17 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
                            "release": "Remove all simulated isolation policies from selected devices",
                            "deploy": "Record a simulated running service; no container is launched",
                            "upgrade": "Simulate drain → update → verify; no firmware is flashed; steering bypasses during the upgrade"}[spec["action"]]
-            p = {"id": secrets.token_urlsafe(24), "spec": spec, "expires": time.time() + 300, "mode": mode,
+            ttl = APPROVAL_PLAN_TTL if self.two_person else 300
+            p = {"id": secrets.token_urlsafe(24), "spec": spec, "expires": time.time() + ttl, "mode": mode,
                 "confirmation": confirmation, "netra": bool(netra),
                 "blockers": blockers, "targets": [{"id": d["id"], "host": d["host"], "version": d["version"]} for d in devices],
                 "effects": effects, **extra}
             if job_mode:
                 p["job_mode"] = job_mode
+            if group:
+                p["group"] = group
+            # Reported with the preview but not stored: approval and windows are checked again at apply.
+            status = {"approval_required": self.two_person, "windows": self.window_status(spec["devices"])}
             if spec["action"] == "isolate":
                 shadow = {d["id"]: {**replay(self.netra_flows[d["id"]], spec["policy"]["cidr"], spec["policy"]["ports"]),
                                     "source": "replayed from Netra flow log", "window": FLOW_WINDOW}
@@ -307,10 +334,21 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
                     p["shadow"] = shadow
             self.db.execute("INSERT INTO plans(id,actor,body,fingerprint,expires) VALUES(?,?,?,?,?)",
                             (p["id"], actor, canonical(p), self.fingerprint(spec["devices"], self.fingerprint_kind(p)), p["expires"]))
-            self.event(actor, "plan.created", {"id": p["id"], "action": spec["action"], "devices": spec["devices"], "mode": p["mode"]})
-            return p
+            self.event(actor, "plan.created", {"id": p["id"], "action": spec["action"], "devices": spec["devices"], "mode": p["mode"],
+                                               **({"group": group["id"]} if group else {})})
+            return {**p, **status}
 
-    def apply(self, actor, ident, confirmation):
+    def apply(self, actor, ident, confirmation, override_reason=None):
+        if override_reason is not None:
+            override_reason = clean_reason(override_reason, "override_reason", 8)
+        try:
+            return self._apply(actor, ident, confirmation, override_reason)
+        except Refused as exc:
+            with self.transaction():
+                self.event(actor, "plan.apply-refused", {"id": ident, "reason": str(exc)})
+            raise
+
+    def _apply(self, actor, ident, confirmation, override_reason):
         with self.transaction():
             row = self.db.execute("SELECT * FROM plans WHERE id=?", (ident,)).fetchone()
             if not row:
@@ -346,6 +384,13 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
                 raise Problem("Plan blocked: " + "; ".join(p["blockers"]), 409)
             if self.fingerprint(p["spec"]["devices"], self.fingerprint_kind(p)) != row["fingerprint"]:
                 raise Problem("Device state changed; create a fresh preview", 409)
+            waiting = self.approval_blocker(actor, row)
+            if waiting:
+                raise Refused(waiting, 409)
+            closed = {d: s["windows"] for d, s in self.window_status(p["spec"]["devices"]).items() if not s["open"]}
+            if closed and not override_reason:
+                raise Refused("Outside the maintenance window for " + ", ".join(sorted(closed))
+                              + "; wait for the window or give an override reason", 409)
             job = {"id": secrets.token_hex(12), "plan_id": ident, "state": "queued", "step": 0,
                 "mode": p.get("job_mode") or ("netra" if p.get("netra") else "simulation"), "action": p["spec"]["action"], "spec": p["spec"], "created": time.time(),
                 "actor": actor, "before": [self.device(x) for x in p["spec"]["devices"]],
@@ -357,6 +402,11 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
             for active in self.rows("jobs"):
                 if active["state"] in {"queued", "running"} and set(active["spec"]["devices"]) & set(job["spec"]["devices"]):
                     raise Problem("A selected device already has an active job", 409)
+            if self.two_person:
+                job["approver"] = self.approval(ident)["approver"]
+            if closed:
+                job["override"] = {"by": actor, "reason": override_reason, "windows": closed}
+                self.event(actor, "maintenance.override", {"plan": ident, "job": job["id"], "reason": override_reason, "windows": closed})
             self.put("jobs", job["id"], job)
             self.db.execute("UPDATE plans SET job=? WHERE id=?", (job["id"], ident))
             self.event(actor, "job.queued", {"id": job["id"], "action": job["action"], "mode": job["mode"]})
@@ -506,7 +556,7 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
         with self.transaction():
             removed = {
                 "plans": self.db.execute("DELETE FROM plans WHERE job IS NULL AND expires<?", (now - PLAN_GRACE,)).rowcount,
-                "audit": self.db.execute("DELETE FROM audit WHERE json_extract(body,'$.time')<?", (now - max(days, 1) * 86400,)).rowcount,
+                "audit": self.prune_audit(now - max(days, 1) * 86400),
                 "samples": self.db.execute("DELETE FROM samples WHERE ts<?", (now - SAMPLE_RETENTION,)).rowcount,
                 "incidents": self.db.execute("DELETE FROM incidents WHERE state='resolved' AND opened<?", (now - RESOLVED_RETENTION,)).rowcount,
                 "sessions": self.db.execute("DELETE FROM sessions WHERE expires<?", (now,)).rowcount,
@@ -515,6 +565,8 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
                 "agent_tokens": self.prune_identity(now),
                 "playbook_runs": self.db.execute("DELETE FROM playbook_runs WHERE created<?", (now - RUN_RETENTION,)).rowcount,
                 "playbook_rule_sets": self.prune_playbook_sets(now),
+                "change_control": self.prune_change_control(now),
+                "incident_events": self.prune_incident_events(),
             }
             if any(removed.values()):
                 self.event("system", "housekeeping", removed)

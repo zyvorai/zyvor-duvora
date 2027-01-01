@@ -4,12 +4,15 @@
 export const PAGES = [
   'overview',
   'devices',
+  'groups',
   'topology',
   'telemetry',
   'services',
   'isolation',
   'steering',
   'operations',
+  'approvals',
+  'maintenance',
   'ai-traffic',
   'threats',
   'playbooks',
@@ -37,6 +40,7 @@ export const navGroups: NavGroup[] = [
     label: 'Fleet',
     children: [
       { page: 'devices', label: 'Devices', blurb: 'Search, filter, select, and inspect every DPU and its observation source.' },
+      { page: 'groups', label: 'Groups', blurb: 'Saved groups by label or device, expanded to explicit ids at preview.' },
       { page: 'topology', label: 'Topology', blurb: 'Sites, hosts, DPUs, and isolation policies as one graph.' },
       { page: 'telemetry', label: 'Telemetry', blurb: 'Reported and kernel-measured counters, drop reasons, TCP health, and talkers.' },
     ],
@@ -48,6 +52,8 @@ export const navGroups: NavGroup[] = [
       { page: 'isolation', label: 'Isolation', blurb: 'Allow-list plans, kernel shadow and enforce, kill switch, and release.' },
       { page: 'steering', label: 'Steering', blurb: 'Ordered rules that bypass, allow, inspect or drop traffic; bypass and verdicts.' },
       { page: 'operations', label: 'Operations', blurb: 'Durable jobs, workflow steps, and eligible rollback.' },
+      { page: 'approvals', label: 'Approvals', blurb: 'Plans waiting to be applied, and two-person approval.' },
+      { page: 'maintenance', label: 'Maintenance', blurb: 'Maintenance windows that gate apply, and alert silences.' },
     ],
   },
   {
