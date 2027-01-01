@@ -211,7 +211,7 @@ class AlertsMixin:
             now = time.time()
             if action == "ack":
                 if inc["state"] != "acknowledged":
-                    inc.update(state="acknowledged", acknowledged_by=actor, updated=now)
+                    inc.update(state="acknowledged", acknowledged_by=actor, acknowledged_at=now, updated=now)
                     self.db.execute("UPDATE incidents SET state='acknowledged', body=? WHERE id=?", (canonical(inc), ident))
                     self.event(actor, "incident.acknowledged", {"id": ident})
             elif action == "resolve":

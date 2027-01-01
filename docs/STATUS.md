@@ -15,6 +15,8 @@
 | Scorecard, shift briefing, topology | Working | Unit/browser tested |
 | Housekeeping (plans, audit, samples, incidents, sessions) and online backup | Working | Unit tested |
 | Maintenance windows, alert silences, device labels and groups | Working; windows gate plan apply only | Unit tested |
+| Incident assignee, notes and timeline | Working | Unit tested |
+| Audit search, CSV export and hash chain | Working; tamper evidence, not prevention | Unit tested |
 | Two-person plan approval | Working; off by default (`DUVORA_TWO_PERSON=1`) | Unit tested |
 | Simulator inventory | Working, explicitly labeled | Tested |
 | Simulation service lifecycle | Records desired image and modeled running state | Tested; no containers launched |

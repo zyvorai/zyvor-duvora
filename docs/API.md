@@ -51,6 +51,17 @@ Every mutating route here needs an administrator and is audited. See [OPERATIONS
 
 A plan may give `"group":"id"` instead of `"devices"`. It is expanded when the plan is previewed; the response carries the explicit ids in `spec.devices` and `group`. The preview also returns `approval_required` and, for windowed devices, `windows`. Apply accepts `override_reason` (8–300 characters) to go ahead outside a maintenance window.
 
+## Incident work and audit trail
+
+| Method | Endpoint | Role | Result |
+|---|---|---|---|
+| GET | `/api/v1/incidents/{id}` | Viewer | `incident` and `timeline` (`time`, `actor`, `kind`, `text`); `time` is null for an acknowledgement recorded before this release |
+| POST | `/api/v1/incidents/{id}/notes` | Admin | `{"text"}` (1–2,000 characters) |
+| POST | `/api/v1/incidents/{id}/assign` | Admin | `{"assignee":"name"}`, or `null` to clear; the user must exist and be enabled |
+| GET | `/api/v1/audit?q=&actor=&action=&since=&until=&before=&limit=` | Viewer | `events` (newest first, with `seq` and `hash`) and `next_before`; `action` is a prefix, `since`/`until` are ISO-8601 or epoch seconds, limit at most 1,000 |
+| GET | `/api/v1/audit.csv` | Viewer | The same filters as CSV, at most 100,000 rows; cells that a spreadsheet would run as formulas are quoted |
+| GET | `/api/v1/audit/verify?expect=seq:hash` | Viewer | `ok`, `checked`, `head`, `pruned_through`, `problem` |
+
 ## eBPF (native agent or Netra)
 
 | Method | Endpoint | Role | Result |
