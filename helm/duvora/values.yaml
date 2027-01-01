@@ -13,6 +13,8 @@ auth:
   existingSecret: ""
   # Require a second named administrator to approve each plan before it is applied.
   twoPersonApproval: false
+  # Default and maximum lifetime, in days (1-365), of new personal API tokens. Empty: no limit.
+  tokenMaxDays: ""
 
 # Seed the fleet simulator with demo devices.
 demo: true

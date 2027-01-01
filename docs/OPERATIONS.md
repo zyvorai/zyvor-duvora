@@ -207,3 +207,17 @@ Each audit row stores a SHA-256 of the previous row's hash, its sequence number 
 This is tamper evidence, not tamper proofing: anyone who can write the database file can rebuild the whole chain. Record the reported `head` (`seq:hash`) somewhere that person cannot reach, or export to a SIEM (audit events carry `seq` and `hash`), and later run `duvoractl audit-verify --expect seq:hash`. Retention removes the oldest rows and keeps the last removed hash as the anchor.
 
 Upgrading chains the rows already present as they are at that moment, so earlier tampering cannot be detected. Running an older Duvora against an upgraded database writes rows without a hash, which verification reports.
+
+## Configuration as code
+
+```sh
+duvoractl config export duvora-config.json   # commit this
+duvoractl config diff duvora-config.json     # dry run; prints a digest
+duvoractl config import duvora-config.json --digest <digest>
+```
+
+Nothing is imported automatically. Import does not delete: objects on the server but not in the file are listed as `only_here`.
+
+## API token expiry
+
+New tokens may be given a lifetime (`duvoractl login --days 30`). Set `DUVORA_TOKEN_MAX_DAYS` to give every new token a default and maximum lifetime; tokens that already exist keep theirs, so revoke old ones if they must expire. Expired tokens are refused at once and removed 30 days later. The column is added when an existing database is opened; an older Duvora cannot create tokens in an upgraded database.

@@ -17,6 +17,8 @@ ROLES = ("admin", "viewer")
 TOKEN_PREFIX = "dvr_"
 LOGIN_WINDOW = 300
 LOGIN_FAILURES = 10
+TOKEN_DAYS_LIMIT = 365
+EXPIRED_TOKEN_KEEP = 30 * 86400
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, role TEXT NOT NULL, pw_hash TEXT NOT NULL,
@@ -61,6 +63,16 @@ def check_role(role):
     return role
 
 
+def token_max_days():
+    """DUVORA_TOKEN_MAX_DAYS caps (and is the default) lifetime of new API tokens; unset means no cap."""
+    raw = os.environ.get("DUVORA_TOKEN_MAX_DAYS", "")
+    if not raw:
+        return None
+    if not raw.isdigit() or not 1 <= int(raw) <= TOKEN_DAYS_LIMIT:
+        raise ValueError(f"DUVORA_TOKEN_MAX_DAYS must be 1–{TOKEN_DAYS_LIMIT}")
+    return int(raw)
+
+
 class LoginLimiter:
     """Per-client failure window; a burst of wrong passwords is refused with 429."""
 
@@ -90,6 +102,10 @@ class LoginLimiter:
 class AuthMixin:
     def init_auth(self):
         self.db.executescript(SCHEMA)
+        if "expires" not in {r[1] for r in self.db.execute("PRAGMA table_info(api_tokens)")}:
+            # Tokens issued before expiry existed keep working until revoked.
+            self.db.execute("ALTER TABLE api_tokens ADD COLUMN expires REAL")
+        self.token_days = token_max_days()
         self.limiter = LoginLimiter()
         with self.transaction():
             if self.db.execute("SELECT count(*) FROM users").fetchone()[0]:
@@ -153,8 +169,8 @@ class AuthMixin:
         if not raw.startswith(TOKEN_PREFIX):
             return None
         with self.transaction():
-            row = self.db.execute("SELECT u.*, t.id AS token_id FROM api_tokens t JOIN users u ON u.username=t.username WHERE t.token_hash=? AND u.disabled=0",
-                                  (digest(raw),)).fetchone()
+            row = self.db.execute("SELECT u.*, t.id AS token_id FROM api_tokens t JOIN users u ON u.username=t.username WHERE t.token_hash=? AND u.disabled=0 "
+                                  "AND (t.expires IS NULL OR t.expires>?)", (digest(raw), time.time())).fetchone()
             if not row:
                 return None
             self.db.execute("UPDATE api_tokens SET last_used=? WHERE id=?", (time.time(), row["token_id"]))
@@ -230,20 +246,36 @@ class AuthMixin:
         label = (body or {}).get("name", "api")
         if not isinstance(label, str) or not 1 <= len(label) <= 64:
             raise Problem("Token name must contain 1–64 characters")
+        # An explicit null must not escape the server's cap.
+        days = (body or {}).get("ttl_days")
+        if days is None:
+            days = self.token_days
+        limit = self.token_days or TOKEN_DAYS_LIMIT
+        if days is not None and (type(days) is not int or not 1 <= days <= limit):
+            raise Problem(f"ttl_days must be a whole number of days from 1 to {limit}")
+        now = time.time()
+        expires = now + days * 86400 if days else None
         raw = TOKEN_PREFIX + secrets.token_urlsafe(32)
         ident = secrets.token_hex(8)
         with self.transaction():
             self.user(username)
-            if self.db.execute("SELECT count(*) FROM api_tokens WHERE username=?", (username,)).fetchone()[0] >= 20:
+            if self.db.execute("SELECT count(*) FROM api_tokens WHERE username=? AND (expires IS NULL OR expires>?)",
+                               (username, now)).fetchone()[0] >= 20:
                 raise Problem("A user may hold at most 20 API tokens", 409)
-            self.db.execute("INSERT INTO api_tokens VALUES(?,?,?,?,?,NULL)", (ident, username, label, digest(raw), time.time()))
-            self.event(username, "token.created", {"id": ident, "name": label})
-        return {"id": ident, "name": label, "token": raw}
+            self.db.execute("INSERT INTO api_tokens(id,username,name,token_hash,created,expires) VALUES(?,?,?,?,?,?)",
+                            (ident, username, label, digest(raw), now, expires))
+            self.event(username, "token.created", {"id": ident, "name": label, "expires": expires})
+        return {"id": ident, "name": label, "token": raw, "expires": expires}
 
     def tokens(self, username):
         with self.lock:
-            return [{"id": r["id"], "name": r["name"], "created": r["created"], "last_used": r["last_used"]}
+            return [{"id": r["id"], "name": r["name"], "created": r["created"], "last_used": r["last_used"],
+                     "expires": r["expires"], "expired": r["expires"] is not None and r["expires"] <= time.time()}
                     for r in self.db.execute("SELECT * FROM api_tokens WHERE username=? ORDER BY created", (username,))]
+
+    def prune_tokens(self, now):
+        """Caller holds the transaction."""
+        return self.db.execute("DELETE FROM api_tokens WHERE expires<?", (now - EXPIRED_TOKEN_KEEP,)).rowcount
 
     def revoke_token(self, username, ident):
         with self.transaction():
