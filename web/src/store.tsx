@@ -10,6 +10,8 @@ export type PlanAction = 'isolate' | 'release' | 'deploy' | 'upgrade' | 'steer' 
 export interface PlanPreset {
   stage?: 'shadow' | 'enforce';
   ruleset?: string;
+  /** Send the saved group instead of the ids; the server expands it at preview. */
+  group?: string;
   policy?: { name: string; tenant: string; cidr: string; ports: number[] };
 }
 export type DialogState = { kind: 'plan'; action: PlanAction; devices: string[]; preset?: PlanPreset } | { kind: 'inspect'; device: Device } | null;

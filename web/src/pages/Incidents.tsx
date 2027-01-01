@@ -105,6 +105,11 @@ export default function Incidents() {
                 <td>
                   <strong>{i.title}</strong>
                   <small className="dv-sub">{i.detail}</small>
+                  {i.silenced && (
+                    <small className="dv-sub">
+                      <Badge>silenced</Badge> {i.silenced.reason}, until {when(i.silenced.expires)}
+                    </small>
+                  )}
                 </td>
                 <td>
                   {i.state}

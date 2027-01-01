@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { bytes, metric, parsePorts, percent, providerLabel, sourceLabel, when } from '../lib/format';
+import { closedDevices } from '../lib/windows';
 import { useFleet, useResource, type DialogState, type PlanAction, type PlanPreset } from '../store';
 import type { AllowlistSuggestions, Device, History, Job, Plan, ShadowReplay, SteerAction, SteeringOverview, SteeringReplay } from '../types';
 import { Badge, Sparkline, Table } from './kit';
@@ -155,6 +156,7 @@ function PlanForm({
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState('');
   const { data: suggestions } = useResource<AllowlistSuggestions>(action === 'isolate' && netra && devices.length === 1 ? `devices/${devices[0]}/allowlist-suggestions` : null);
 
   const set = (key: keyof typeof fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -165,7 +167,7 @@ function PlanForm({
   async function preview(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    const spec: Record<string, unknown> = { action, devices };
+    const spec: Record<string, unknown> = preset?.group ? { action, group: preset.group } : { action, devices };
     if (action === 'isolate') {
       const ports = parsePorts(fields.ports);
       if (!ports) {
@@ -199,7 +201,10 @@ function PlanForm({
     setBusy(true);
     setError('');
     try {
-      onApplied(await api<Job>(`plans/${plan.id}/apply`, 'POST', { confirmation: plan.confirmation }));
+      onApplied(await api<Job>(`plans/${plan.id}/apply`, 'POST', {
+        confirmation: plan.confirmation,
+        ...(closedDevices(plan).length ? { override_reason: reason } : {}),
+      }));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -387,6 +392,19 @@ function PlanForm({
           )}
           {isoShadow && <p className="dv-fine">Replayed from the last {Math.round(Object.values(isoShadow)[0].window / 60)} minutes of observed flow records.</p>}
           <p className="dv-fine">Expires {when(plan.expires)}</p>
+          {plan.group && <p className="dv-fine">Group {plan.group.id} was expanded to exactly {plan.group.devices.length === 1 ? 'this device' : `these ${plan.group.devices.length} devices`}.</p>}
+          {!plan.blockers.length && plan.approval_required && (
+            <p className="dv-notice">A different administrator must approve this plan under Operate → Approvals. Apply it from that page once approved.</p>
+          )}
+          {!plan.blockers.length && !plan.approval_required && closedDevices(plan).length > 0 && (
+            <>
+              <p className="dv-notice warning">{closedDevices(plan).join(', ')} is outside its maintenance window.</p>
+              <label className="tokenbox" htmlFor="f-override">
+                Override reason (recorded in the audit trail)
+                <input id="f-override" value={reason} minLength={8} onChange={(e) => setReason(e.target.value)} autoComplete="off" />
+              </label>
+            </>
+          )}
           {plan.blockers.length ? (
             <p className="login-error">{plan.blockers.join(' · ')}</p>
           ) : plan.netra ? (
@@ -410,8 +428,17 @@ function PlanForm({
         </p>
       )}
       <div className="dv-dialog-actions">
-        {plan && !plan.blockers.length ? (
-          <button type="button" className="primary" onClick={apply} disabled={busy || (typedConfirm && typed !== plan.confirmation)}>
+        {plan && !plan.blockers.length && plan.approval_required ? (
+          <button type="button" className="primary" onClick={onClose}>
+            Close
+          </button>
+        ) : plan && !plan.blockers.length ? (
+          <button
+            type="button"
+            className="primary"
+            onClick={apply}
+            disabled={busy || (typedConfirm && typed !== plan.confirmation) || (closedDevices(plan).length > 0 && reason.trim().length < 8)}
+          >
             {applyLabel}
           </button>
         ) : (

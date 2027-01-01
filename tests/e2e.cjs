@@ -156,6 +156,47 @@ async function menu(page, group, item) {
   await page.getByRole('table', { name: 'Users' }).getByText('auditor', { exact: true }).waitFor();
   await shot(page, 'users');
 
+  // Change control: label a device, group by label, then a window that refuses an apply without a reason.
+  await menu(page, 'Fleet', 'Devices');
+  page.once('dialog', (d) => d.accept('tier=edge'));
+  await page.getByRole('table', { name: 'Devices' }).getByRole('row', { name: /bf3-02/ }).getByRole('button', { name: 'Labels' }).click();
+  await page.getByRole('table', { name: 'Devices' }).getByText('tier=edge').waitFor();
+  await menu(page, 'Fleet', 'Groups');
+  await page.getByLabel('Group id').fill('edge');
+  await page.getByLabel('Group labels').fill('tier=edge');
+  await page.getByRole('button', { name: 'Save group' }).click();
+  await page.getByRole('table', { name: 'Device groups' }).getByRole('cell', { name: 'bf3-02' }).waitFor();
+  await shot(page, 'groups');
+
+  await menu(page, 'Operate', 'Maintenance');
+  const soon = (hours) => {
+    const t = new Date(Date.now() + hours * 3600e3);
+    return new Date(t - t.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+  };
+  await page.getByLabel('Window id').fill('tomorrow');
+  await page.getByLabel('Window devices').fill('bf3-02');
+  await page.getByLabel('Window kind').selectOption('once');
+  await page.getByLabel('Start (local time)').fill(soon(24));
+  await page.getByLabel('End (local time)').fill(soon(26));
+  await page.getByRole('button', { name: 'Save window' }).click();
+  await page.getByRole('table', { name: 'Maintenance windows' }).getByText('closed').waitFor();
+  await page.getByLabel('Silence device').selectOption('bf3-03');
+  await page.getByLabel('Silence reason').fill('fan replacement booked');
+  await page.getByRole('button', { name: 'Add silence' }).click();
+  await page.getByRole('table', { name: 'Silences' }).getByText('fan replacement booked').waitFor();
+  await shot(page, 'maintenance');
+
+  await menu(page, 'Fleet', 'Groups');
+  await page.getByRole('button', { name: 'Plan upgrade' }).click();
+  await page.getByRole('button', { name: 'Preview change' }).click();
+  await page.getByText('bf3-02 is outside its maintenance window.').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Apply simulation', exact: true }).isDisabled(), true);
+  await shot(page, 'plan-outside-window');
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  await menu(page, 'Operate', 'Approvals');
+  await page.getByRole('table', { name: 'Pending plans' }).getByText('outside window').first().waitFor();
+  await shot(page, 'approvals');
+
   await menu(page, 'Govern', 'Audit trail');
   await page.getByText('user.created').first().waitFor();
 

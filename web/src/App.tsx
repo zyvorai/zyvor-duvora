@@ -14,12 +14,15 @@ import { readRoute, routeHash } from './lib/route';
 import Agents from './pages/Agents';
 import AiTraffic from './pages/AiTraffic';
 import AlertRules from './pages/AlertRules';
+import Approvals from './pages/Approvals';
 import Audit from './pages/Audit';
 import Capabilities from './pages/Capabilities';
 import Devices from './pages/Devices';
+import Groups from './pages/Groups';
 import Incidents from './pages/Incidents';
 import Insights from './pages/Insights';
 import Isolation from './pages/Isolation';
+import Maintenance from './pages/Maintenance';
 import Operations from './pages/Operations';
 import Overview from './pages/Overview';
 import Playbooks from './pages/Playbooks';
@@ -103,6 +106,23 @@ export const pageHero: Record<Page, { eyebrow: string; title: string; lede: stri
     eyebrow: 'Operations',
     title: 'Every change, accounted for.',
     lede: 'Durable simulation jobs move through preflight, reconciliation, and verification. Inspect results and roll back eligible changes.',
+  },
+  approvals: {
+    eyebrow: 'Change control',
+    title: 'A second pair of eyes.',
+    lede: 'Plans waiting to be applied. With two-person approval on, a different administrator approves before the creator can apply.',
+    tint: 'amber',
+  },
+  maintenance: {
+    eyebrow: 'Change control',
+    title: 'Change on your schedule.',
+    lede: 'Maintenance windows limit when plans apply to a device. Silences quiet alerts you already know about, with an expiry and a reason.',
+    tint: 'purple',
+  },
+  groups: {
+    eyebrow: 'DPU fleet',
+    title: 'Name the targets.',
+    lede: 'Group devices by label or by name. Every plan still lists the exact devices it will change.',
   },
   incidents: {
     eyebrow: 'Incidents',
@@ -270,6 +290,9 @@ function Console({
     isolation: <Isolation />,
     steering: <Steering />,
     operations: <Operations />,
+    approvals: <Approvals />,
+    maintenance: <Maintenance />,
+    groups: <Groups />,
     'ai-traffic': <AiTraffic />,
     threats: <Threats />,
     playbooks: <Playbooks />,

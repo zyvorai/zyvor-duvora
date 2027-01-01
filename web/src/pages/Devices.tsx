@@ -2,20 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useState } from 'react';
+import { api } from '../api';
 import { Badge, Empty, Section, Table, healthTone } from '../components/kit';
 import { sourceLabel } from '../lib/format';
+import { labelText, parseLabels } from '../lib/labels';
 import { useFleet } from '../store';
 
 const SOURCES = ['all', 'simulator', 'linux-pci', 'nvidia-dpf'];
 
 export default function Devices() {
-  const { snapshot, selected, setSelected, inspect, openPlan, isAdmin } = useFleet();
+  const { snapshot, selected, setSelected, inspect, openPlan, isAdmin, toast, refresh } = useFleet();
   const [query, setQuery] = useState('');
   const [source, setSource] = useState('all');
   if (!snapshot) return null;
   const q = query.toLowerCase();
   const devices = snapshot.devices.filter(
-    (x) => (source === 'all' || x.source === source) && [x.id, x.host, x.site, x.model].some((v) => v.toLowerCase().includes(q)),
+    (x) => (source === 'all' || x.source === source) && [x.id, x.host, x.site, x.model, labelText(x.labels)].some((v) => v.toLowerCase().includes(q)),
   );
   const toggle = (id: string, on: boolean) => {
     const next = new Set(selected);
@@ -23,6 +25,21 @@ export default function Devices() {
     else next.delete(id);
     setSelected(next);
   };
+  async function editLabels(id: string, current: string) {
+    const text = window.prompt(`Labels for ${id} (name=value, comma separated; empty clears)`, current);
+    if (text === null) return;
+    const labels = parseLabels(text);
+    if (!labels) {
+      toast('Labels are written name=value, separated by commas.');
+      return;
+    }
+    try {
+      await api(`devices/${id}/labels`, 'PUT', { labels });
+      await refresh();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }
   return (
     <div className="grid">
       <Section
@@ -40,7 +57,7 @@ export default function Devices() {
         }
       >
         <div className="toolbar">
-          <input aria-label="Search fleet" placeholder="Search devices, hosts, or sites" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input aria-label="Search fleet" placeholder="Search devices, hosts, sites, or labels" value={query} onChange={(e) => setQuery(e.target.value)} />
           <label>
             Source
             <select aria-label="Inventory source" value={source} onChange={(e) => setSource(e.target.value)}>
@@ -69,6 +86,7 @@ export default function Devices() {
                 <td>
                   <strong>{x.id}</strong>
                   <small className="dv-sub">{x.model}</small>
+                  {labelText(x.labels) && <small className="dv-sub dv-mono">{labelText(x.labels)}</small>}
                 </td>
                 <td>
                   {x.host}
@@ -85,9 +103,16 @@ export default function Devices() {
                   <small className="dv-sub">Revision {x.version}</small>
                 </td>
                 <td>
-                  <button type="button" className="btn-diag" onClick={() => inspect(x.id)}>
-                    Inspect
-                  </button>
+                  <div className="dv-actions">
+                    <button type="button" className="btn-diag" onClick={() => inspect(x.id)}>
+                      Inspect
+                    </button>
+                    {isAdmin && (
+                      <button type="button" className="btn-secondary" onClick={() => editLabels(x.id, labelText(x.labels))}>
+                        Labels
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

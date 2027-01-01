@@ -189,3 +189,13 @@ Rollback restores eligible simulated desired state and preserves monotonic devic
 - No hardware execution, retries against vendor services, real container readiness, or storage acceleration.
 - Audit history is not tamper-resistant; database access can alter it.
 - Simulator telemetry is a random walk, not benchmark data.
+
+## Change control
+
+**Maintenance windows.** A device named by any enabled window only accepts plan apply while one of its windows is open; devices named by no window are unrestricted. Weekly windows are in UTC and may cross midnight. A one-off window that has ended still restricts its devices, so delete or disable it when you are done. An administrator can apply anyway with an override reason (`duvoractl apply <plan> --confirm '…' --override-reason '…'`), which writes `maintenance.override` to the audit trail. Refused applies write `plan.apply-refused`. Windows gate apply only: steering bypass, the kill switch and job rollback stay available at any time.
+
+**Silences.** A silence covers a rule, a device, or one rule on one device, for at most 30 days, with a reason. The incident still opens and resolves as usual and is marked `silenced`; it is left out of the open-incident count and starts no playbook. A playbook is not run later when the silence expires.
+
+**Two-person approval.** Set `DUVORA_TWO_PERSON=1` (Helm `auth.twoPersonApproval=true`). Each plan then needs approval from a named administrator other than its creator, who must still be an active administrator at apply time. Playbook drafts have no human creator, so approver and applier must differ. Plans live 30 minutes instead of 5; device state is still re-checked at apply. Limits: static `DUVORA_KEYS` admin keys are shared identities, and an administrator can create another administrator account, so for real separation of duties do not issue admin keys and review `user.created` in the audit trail. Rollback and bypass need one administrator.
+
+**Labels and groups.** Labels are operator data kept apart from inventory, so agent reports do not remove them. Groups are expanded to explicit device ids at preview; a later label change never widens a plan.

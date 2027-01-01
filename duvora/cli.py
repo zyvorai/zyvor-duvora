@@ -152,6 +152,7 @@ def build_parser():
     lg.add_argument("--user", "-u")
     sub.add_parser("plan").add_argument("file", help="JSON plan spec")
     ap = sub.add_parser("apply"); ap.add_argument("plan_id"); ap.add_argument("--confirm", required=True)
+    ap.add_argument("--override-reason", help="Apply outside a maintenance window; recorded in the audit trail")
     sub.add_parser("rollback").add_argument("job_id")
     ev = sub.add_parser("evaluate"); ev.add_argument("device"); ev.add_argument("address"); ev.add_argument("port", type=int)
     inc = sub.add_parser("incidents"); inc.add_argument("--state", default="active", choices=["active", "open", "acknowledged", "resolved", "all"])
@@ -227,6 +228,23 @@ def build_parser():
     pb.add_argument("--id"); pb.add_argument("--incident"); pb.add_argument("--file", help="JSON body (put)")
     sub.add_parser("siem", help="SIEM export status (admin)").add_argument("--test", action="store_true", help="Send a test event")
     sub.add_parser("agents", help="Agent identities: tokens, rotation and mTLS (admin)")
+    sub.add_parser("plans", help="Plans waiting to be applied (admin)")
+    sub.add_parser("approve", help="Approve another administrator's plan (two-person approval)").add_argument("plan_id")
+    wn = sub.add_parser("windows", help="Maintenance windows that gate plan apply")
+    wn.add_argument("action", nargs="?", default="list", choices=["list", "put", "delete"])
+    wn.add_argument("id", nargs="?"); wn.add_argument("--file", help="JSON body (put)")
+    si = sub.add_parser("silences", help="Alert silences")
+    si.add_argument("action", nargs="?", default="list", choices=["list", "add", "delete"])
+    si.add_argument("id", nargs="?"); si.add_argument("--rule"); si.add_argument("--device")
+    si.add_argument("--hours", type=float); si.add_argument("--reason")
+    gr = sub.add_parser("groups", help="Saved device groups")
+    gr.add_argument("action", nargs="?", default="list", choices=["list", "show", "put", "delete"])
+    gr.add_argument("id", nargs="?"); gr.add_argument("--file", help="JSON body (put)")
+    gr.add_argument("--device", action="append", default=[], help="Member device (put; repeatable)")
+    gr.add_argument("--label", action="append", default=[], help="name=value selector (put; repeatable)")
+    gr.add_argument("--description", default="")
+    lb = sub.add_parser("label", help="Replace a device's labels")
+    lb.add_argument("device"); lb.add_argument("labels", nargs="*", help="name=value; none clears all labels")
     return p
 
 
@@ -237,6 +255,47 @@ def ports_arg(text):
         raise ValueError("--ports must be comma-separated integers") from None
 
 
+def labels_arg(items):
+    if any("=" not in x for x in items):
+        raise ValueError("Labels are written name=value")
+    return dict(x.split("=", 1) for x in items)
+
+
+def body_file(path):
+    if not path:
+        raise ValueError("--file is required")
+    with open(path) as f:
+        return json.load(f)
+
+
+def run_control(args, call):
+    c = args.command
+    if c == "plans":
+        return call("/api/v1/plans")
+    if c == "approve":
+        return call(f"/api/v1/plans/{quote(args.plan_id)}/approve", {})
+    if c == "label":
+        return call(f"/api/v1/devices/{quote(args.device)}/labels", {"labels": labels_arg(args.labels)}, "PUT")
+    base = {"windows": "/api/v1/windows", "silences": "/api/v1/silences", "groups": "/api/v1/groups"}[c]
+    if args.action == "list":
+        return call(base)
+    if c == "silences" and args.action == "add":
+        if args.hours is None or not args.reason:
+            raise ValueError("add needs --hours and --reason")
+        return call(base, {k: v for k, v in {"rule": args.rule, "device": args.device, "hours": args.hours,
+                                             "reason": args.reason}.items() if v is not None})
+    if not args.id:
+        raise ValueError("An id is required")
+    path = f"{base}/{quote(args.id)}"
+    if args.action == "delete":
+        return call(path, method="DELETE")
+    if args.action == "show":
+        return call(path)
+    if c == "groups" and not args.file:
+        return call(path, {"description": args.description, "devices": args.device, "labels": labels_arg(args.label)}, "PUT")
+    return call(path, body_file(args.file), "PUT")
+
+
 def run(args, token):
     call = lambda path, body=None, method=None: request(args.url, token, path, body, method)
     c = args.command
@@ -244,7 +303,10 @@ def run(args, token):
         with open(args.file) as f:
             return call("/api/v1/plans", json.load(f))
     if c == "apply":
-        return call(f"/api/v1/plans/{quote(args.plan_id)}/apply", {"confirmation": args.confirm})
+        extra = {"override_reason": args.override_reason} if args.override_reason else {}
+        return call(f"/api/v1/plans/{quote(args.plan_id)}/apply", {"confirmation": args.confirm, **extra})
+    if c in {"plans", "approve", "windows", "silences", "groups", "label"}:
+        return run_control(args, call)
     if c == "rollback":
         return call(f"/api/v1/jobs/{quote(args.job_id)}/rollback", {})
     if c == "evaluate":

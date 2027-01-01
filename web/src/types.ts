@@ -129,6 +129,7 @@ export interface Device {
   netra_isolation?: DuvoraIsolation;
   steering?: DeviceSteering | null;
   steering_status?: SteeringStatus | null;
+  labels?: Record<string, string>;
 }
 
 export type SteerAction = 'bypass' | 'allow' | 'inspect' | 'drop';
@@ -492,6 +493,8 @@ export interface Snapshot {
   jobs: Job[];
   audit: AuditEvent[];
   open_incidents: number;
+  silenced_incidents?: number;
+  two_person?: boolean;
   capabilities: Record<string, string>;
 }
 
@@ -506,6 +509,44 @@ export interface Plan {
   expires: number;
   blockers: string[];
   targets: { id: string; host: string; version: number }[];
+  group?: { id: string; devices: string[] };
+  approval_required?: boolean;
+  /** Present for windowed devices only. */
+  windows?: Record<string, { open: boolean; windows: string[] }>;
+}
+
+export interface PendingPlan extends Plan {
+  spec: { action: string; devices: string[] };
+  creator: string;
+  approval: { approver: string; time: number } | null;
+}
+
+export interface MaintenanceWindow {
+  id: string;
+  name: string;
+  enabled: boolean;
+  open: boolean;
+  devices: string[];
+  weekly?: { days: string[]; start: string; end: string };
+  start?: string;
+  end?: string;
+}
+
+export interface Silence {
+  id: string;
+  rule: string;
+  device: string;
+  reason: string;
+  created_by: string;
+  expires: number;
+}
+
+export interface DeviceGroup {
+  id: string;
+  description: string;
+  devices: string[];
+  labels: Record<string, string>;
+  members: string[];
 }
 
 export interface Incident {
@@ -521,6 +562,7 @@ export interface Incident {
   acknowledged_by: string | null;
   resolved_at: number | null;
   resolved_by: string | null;
+  silenced?: { id: string; reason: string; expires: number };
 }
 
 export interface AlertRule {

@@ -178,6 +178,8 @@ class AlertsMixin:
             for key, inc in active.items():
                 if key not in firing:
                     self._resolve(inc, "alerts", now)
+        # A silenced incident is still recorded, but starts no playbook and sends no notification.
+        opened = [i for i in self.mark_silenced(opened) if "silenced" not in i]
         if opened and hasattr(self, "on_incidents_opened"):
             self.on_incidents_opened(opened)
 
@@ -196,7 +198,7 @@ class AlertsMixin:
                 rows = self.db.execute("SELECT body FROM incidents WHERE state=? ORDER BY opened DESC LIMIT 500", (state,))
             else:
                 rows = self.db.execute("SELECT body FROM incidents ORDER BY opened DESC LIMIT 500")
-            return [json.loads(r[0]) for r in rows]
+            return self.mark_silenced([json.loads(r[0]) for r in rows])
 
     def incident_action(self, actor, ident, action):
         with self.transaction():
