@@ -23,6 +23,8 @@ from .netra import NetraClient, collect
 
 STATIC = Path(os.environ.get("DUVORA_WEB_DIR") or Path(__file__).with_name("static"))
 SESSION_COOKIE = "duvora_session"
+# Configuration files (up to 1,000 rules per steering set) do not fit the ordinary body limit.
+LARGE_BODIES = {"/api/v1/config/diff": 1 << 20, "/api/v1/config/import": 1 << 20}
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 RANK = {"agent": 0, "viewer": 1, "admin": 2}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
@@ -64,6 +66,11 @@ class Application:
         r("GET", "/audit", "viewer", lambda c: self.store.audit_search(c.query))
         r("GET", "/audit.csv", "viewer", lambda c: Raw(self.store.audit_csv(c.query), "text/csv; charset=utf-8", "duvora-audit.csv"))
         r("GET", "/audit/verify", "viewer", lambda c: self.store.audit_verify(c.query.get("expect")))
+        # Drift and configuration as code.
+        r("GET", "/drift", "viewer", lambda c: self.store.drift())
+        r("GET", "/config/export", "admin", lambda c: self.store.export_config())
+        r("POST", "/config/diff", "admin", lambda c: self.store.diff_config(c.body))
+        r("POST", "/config/import", "admin", lambda c: self.store.import_config(c.actor, c.body))
         r("POST", "/incidents/{id}/{action}", "admin", lambda c: self.store.incident_action(c.actor, c.args["id"], c.args["action"]))
         r("GET", "/alert-rules", "viewer", lambda c: self.store.alert_rules())
         r("PUT", "/alert-rules/{id}", "admin", lambda c: self.store.update_rule(c.actor, c.args["id"], c.body))
@@ -326,8 +333,9 @@ def handler(app, tls=False):
             if self.headers.get("Transfer-Encoding"):
                 raise Problem("Chunked bodies are not supported")
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 65536:
-                raise Problem("Body must contain 1–65536 bytes", 413)
+            limit = LARGE_BODIES.get(urlsplit(self.path).path, 65536)
+            if not 0 < length <= limit:
+                raise Problem(f"Body must contain 1–{limit} bytes", 413)
             try:
                 body = json.loads(self.rfile.read(length), parse_constant=lambda _: (_ for _ in ()).throw(ValueError("Non-finite JSON")))
             except (ValueError, UnicodeError):

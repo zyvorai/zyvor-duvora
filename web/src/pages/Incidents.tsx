@@ -80,6 +80,7 @@ export default function Incidents() {
             { label: 'warning', value: active.filter((i) => i.severity === 'warning').length },
             { label: 'info', value: active.filter((i) => i.severity === 'info').length },
             { label: 'acknowledged', value: active.filter((i) => i.state === 'acknowledged').length },
+            { label: 'silenced', value: active.filter((i) => i.silenced).length },
           ]}
         />
       </section>

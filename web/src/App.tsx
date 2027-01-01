@@ -17,7 +17,9 @@ import AlertRules from './pages/AlertRules';
 import Approvals from './pages/Approvals';
 import Audit from './pages/Audit';
 import Capabilities from './pages/Capabilities';
+import Config from './pages/Config';
 import Devices from './pages/Devices';
+import Drift from './pages/Drift';
 import Groups from './pages/Groups';
 import Incidents from './pages/Incidents';
 import Insights from './pages/Insights';
@@ -123,6 +125,18 @@ export const pageHero: Record<Page, { eyebrow: string; title: string; lede: stri
     eyebrow: 'DPU fleet',
     title: 'Name the targets.',
     lede: 'Group devices by label or by name. Every plan still lists the exact devices it will change.',
+  },
+  drift: {
+    eyebrow: 'Fleet',
+    title: 'Asked for, and seen.',
+    lede: 'What Duvora requested on each device beside what the device last reported. Simulated and unobserved states say so.',
+    tint: 'amber',
+  },
+  config: {
+    eyebrow: 'Configuration',
+    title: 'Review it like code.',
+    lede: 'Export the configuration, keep it in Git, and see exactly what an import would change before it does.',
+    tint: 'green',
   },
   incidents: {
     eyebrow: 'Incidents',
@@ -293,6 +307,8 @@ function Console({
     approvals: <Approvals />,
     maintenance: <Maintenance />,
     groups: <Groups />,
+    drift: <Drift />,
+    config: <Config />,
     'ai-traffic': <AiTraffic />,
     threats: <Threats />,
     playbooks: <Playbooks />,

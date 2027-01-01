@@ -114,7 +114,8 @@ def login(args):
         decode(response, "/api/v1/session")
     try:
         label = f"duvoractl@{socket.gethostname()}"[:64]
-        token = request(args.url, "", "/api/v1/tokens", {"name": label}, cookie=cookie)
+        body = {"name": label, **({"ttl_days": args.days} if getattr(args, "days", None) is not None else {})}
+        token = request(args.url, "", "/api/v1/tokens", body, cookie=cookie)
     finally:
         try:
             request(args.url, "", "/api/v1/session", method="DELETE", cookie=cookie)
@@ -150,6 +151,7 @@ def build_parser():
         sub.add_parser(cmd)
     lg = sub.add_parser("login", help="Sign in with a username and password and save a personal API token")
     lg.add_argument("--user", "-u")
+    lg.add_argument("--days", type=int, help="Expire the saved token after this many days")
     sub.add_parser("plan").add_argument("file", help="JSON plan spec")
     ap = sub.add_parser("apply"); ap.add_argument("plan_id"); ap.add_argument("--confirm", required=True)
     ap.add_argument("--override-reason", help="Apply outside a maintenance window; recorded in the audit trail")
@@ -255,6 +257,14 @@ def build_parser():
     nt = sub.add_parser("note", help="Add a note to an incident"); nt.add_argument("incident_id"); nt.add_argument("text", nargs="+")
     ag = sub.add_parser("assign", help="Assign an incident to a user (omit the user to clear)")
     ag.add_argument("incident_id"); ag.add_argument("assignee", nargs="?")
+    tk = sub.add_parser("tokens", help="Your personal API tokens")
+    tk.add_argument("action", nargs="?", default="list", choices=["list", "create", "revoke"])
+    tk.add_argument("--name", default="automation"); tk.add_argument("--days", type=int); tk.add_argument("--id")
+    sub.add_parser("drift", help="Desired versus observed isolation, steering and services")
+    cf = sub.add_parser("config", help="Configuration as JSON: export, dry-run diff, import")
+    cf.add_argument("action", choices=["export", "diff", "import"])
+    cf.add_argument("file", nargs="?", help="Configuration file (export: where to write it)")
+    cf.add_argument("--digest", help="Digest printed by `config diff`; required to import")
     return p
 
 
@@ -341,6 +351,33 @@ def run_records(args, call):
     return call(base)
 
 
+def run_config(args, call):
+    c = args.command
+    if c == "drift":
+        return call("/api/v1/drift")
+    if c == "tokens":
+        if args.action == "list":
+            return call("/api/v1/tokens")
+        if args.action == "create":
+            return call("/api/v1/tokens", {"name": args.name, **({"ttl_days": args.days} if args.days is not None else {})})
+        if not args.id:
+            raise ValueError("revoke needs --id")
+        return call(f"/api/v1/tokens/{quote(args.id)}", method="DELETE")
+    if args.action == "export":
+        config = call("/api/v1/config/export")
+        if not args.file:
+            return config
+        with open(args.file, "w") as f:
+            f.write(json.dumps(config, indent=2, sort_keys=True) + "\n")
+        return {"saved": args.file}
+    config = body_file(args.file)
+    if args.action == "diff":
+        return call("/api/v1/config/diff", {"config": config})
+    if not args.digest:
+        raise ValueError("Run `duvoractl config diff` first and pass its --digest")
+    return call("/api/v1/config/import", {"config": config, "digest": args.digest})
+
+
 def run(args, token):
     call = lambda path, body=None, method=None: request(args.url, token, path, body, method)
     c = args.command
@@ -354,6 +391,8 @@ def run(args, token):
         return run_control(args, call)
     if c in {"audit", "audit-verify", "incident", "note", "assign"}:
         return run_records(args, call)
+    if c in {"drift", "tokens", "config"}:
+        return run_config(args, call)
     if c == "rollback":
         return call(f"/api/v1/jobs/{quote(args.job_id)}/rollback", {})
     if c == "evaluate":

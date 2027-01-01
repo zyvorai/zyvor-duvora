@@ -6,6 +6,7 @@ export const PAGES = [
   'devices',
   'groups',
   'topology',
+  'drift',
   'telemetry',
   'services',
   'isolation',
@@ -24,6 +25,7 @@ export const PAGES = [
   'report',
   'audit',
   'users',
+  'config',
   'capabilities',
 ] as const;
 
@@ -42,6 +44,7 @@ export const navGroups: NavGroup[] = [
       { page: 'devices', label: 'Devices', blurb: 'Search, filter, select, and inspect every DPU and its observation source.' },
       { page: 'groups', label: 'Groups', blurb: 'Saved groups by label or device, expanded to explicit ids at preview.' },
       { page: 'topology', label: 'Topology', blurb: 'Sites, hosts, DPUs, and isolation policies as one graph.' },
+      { page: 'drift', label: 'Drift', blurb: 'Desired against observed isolation, steering and service state.' },
       { page: 'telemetry', label: 'Telemetry', blurb: 'Reported and kernel-measured counters, drop reasons, TCP health, and talkers.' },
     ],
   },
@@ -80,6 +83,7 @@ export const navGroups: NavGroup[] = [
       { page: 'audit', label: 'Audit trail', blurb: 'Principal, timestamp, action, and details for every change.' },
       { page: 'users', label: 'Users & access', blurb: 'Named users, roles, passwords, and personal API tokens.' },
       { page: 'agents', label: 'Agents & SIEM', blurb: 'Agent tokens, mutual TLS identity, and SIEM export status.' },
+      { page: 'config', label: 'Configuration', blurb: 'Export, compare and import rules, playbooks, groups and windows as JSON.' },
       { page: 'capabilities', label: 'Capabilities', blurb: 'Adapters plus the per-node eBPF capability probe.' },
     ],
   },

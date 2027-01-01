@@ -8,6 +8,9 @@
 - Device labels and saved groups. A plan with `"group"` is expanded to explicit device ids at preview.
 - Console: Approvals, Maintenance and Groups pages. CLI: `plans`, `approve`, `windows`, `silences`, `groups`, `label`, `apply --override-reason`.
 - Incidents: assignee, notes and a timeline. CLI: `incident`, `note`, `assign`.
+- Drift report (`/api/v1/drift`, console Drift page, `duvoractl drift`): desired against observed isolation, steering and services. Simulated and unobserved states are never shown as in sync.
+- Configuration as JSON: export alert rules, steering sets, playbooks, groups and windows; dry-run diff; import bound to the reviewed diff. Import never deletes and applies nothing to devices. CLI: `config export|diff|import`.
+- API tokens can expire (`ttl_days`, `duvoractl login --days`, `duvoractl tokens`); `DUVORA_TOKEN_MAX_DAYS` sets the default and cap for new tokens. Existing tokens are unchanged.
 - Audit trail: server-side search and filters, CSV export, and a hash chain with `duvoractl audit-verify` (server or backup file). Existing rows are chained when the database is upgraded. SIEM audit events now carry `seq` and `hash`. `duvoractl audit` now searches the whole retained history.
 
 ## 0.5.0
