@@ -57,26 +57,31 @@ class AlertsMixin:
         with self.lock:
             return [json.loads(r[0]) for r in self.db.execute("SELECT body FROM alert_rules ORDER BY id")]
 
-    def update_rule(self, actor, ident, body):
+    @staticmethod
+    def changed_rule(rule, body):
+        """`rule` with a validated change to enabled, severity or threshold."""
         if not isinstance(body, dict) or not body or set(body) - {"enabled", "threshold", "severity"}:
             raise Problem("Rule updates may change enabled, threshold or severity")
+        if "enabled" in body:
+            if not isinstance(body["enabled"], bool):
+                raise Problem("enabled must be true or false")
+            rule["enabled"] = body["enabled"]
+        if "severity" in body:
+            if body["severity"] not in SEVERITIES:
+                raise Problem("Severity must be info, warning or critical")
+            rule["severity"] = body["severity"]
+        if "threshold" in body:
+            if "threshold" not in rule:
+                raise Problem("This rule has no threshold")
+            rule["threshold"] = finite(body["threshold"], "threshold", 0, 1e9)
+        return rule
+
+    def update_rule(self, actor, ident, body):
         with self.transaction():
             row = self.db.execute("SELECT body FROM alert_rules WHERE id=?", (ident,)).fetchone()
             if not row:
                 raise Problem("Alert rule not found", 404)
-            rule = json.loads(row[0])
-            if "enabled" in body:
-                if not isinstance(body["enabled"], bool):
-                    raise Problem("enabled must be true or false")
-                rule["enabled"] = body["enabled"]
-            if "severity" in body:
-                if body["severity"] not in SEVERITIES:
-                    raise Problem("Severity must be info, warning or critical")
-                rule["severity"] = body["severity"]
-            if "threshold" in body:
-                if "threshold" not in rule:
-                    raise Problem("This rule has no threshold")
-                rule["threshold"] = finite(body["threshold"], "threshold", 0, 1e9)
+            rule = self.changed_rule(json.loads(row[0]), body)
             self.db.execute("UPDATE alert_rules SET body=? WHERE id=?", (canonical(rule), ident))
             self.event(actor, "alert-rule.updated", {"id": ident, "fields": sorted(body)})
             return rule

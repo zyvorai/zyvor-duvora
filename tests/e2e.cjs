@@ -214,6 +214,29 @@ async function menu(page, group, item) {
   await shot(page, 'audit');
   await page.getByLabel('Action or prefix').fill('');
 
+  await menu(page, 'Fleet', 'Drift');
+  await page.getByRole('table', { name: 'Drift report' }).getByText('simulated', { exact: true }).first().waitFor();
+  assert.equal(await page.getByRole('table', { name: 'Drift report' }).getByText('in-sync', { exact: true }).count(), 0);
+  await shot(page, 'drift');
+
+  await menu(page, 'Govern', 'Configuration');
+  const exported = await page.evaluate(() => fetch('/api/v1/config/export').then((r) => r.json()));
+  exported.alert_rules.find((r) => r.id === 'temperature-high').threshold = 70;
+  await page.getByLabel('Or paste it here').fill(JSON.stringify(exported, null, 2));
+  await page.getByRole('button', { name: 'Preview difference' }).click();
+  await page.getByRole('table', { name: 'Configuration diff' }).getByText('~ temperature-high').waitFor();
+  await shot(page, 'config');
+  await page.getByRole('button', { name: 'Import 1 change' }).click();
+  await page.getByText('Imported 1 change.').waitFor();
+
+  await menu(page, 'Govern', 'Users');
+  await page.getByLabel('Token name').fill('e2e');
+  await page.getByLabel('Token lifetime').selectOption('7');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await page.getByText('Copy this token now').waitFor();
+  await shot(page, 'tokens');
+  await menu(page, 'Govern', 'Audit trail');
+
   await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   await shot(page, 'audit-dark');
 

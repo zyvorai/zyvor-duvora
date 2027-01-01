@@ -571,6 +571,27 @@ export interface IncidentDetail {
   timeline: { time: number | null; actor: string; kind: string; text: string }[];
 }
 
+export type DriftStatus = 'drift' | 'unknown' | 'in-sync' | 'simulated' | 'none';
+
+export interface DriftPart {
+  status: DriftStatus;
+  desired: unknown;
+  observed: unknown;
+  detail: string;
+}
+
+export interface DriftReport {
+  generated: number;
+  summary: Record<DriftStatus, number>;
+  devices: { id: string; host: string; source: string; status: DriftStatus; isolation: DriftPart; steering: DriftPart; services: DriftPart }[];
+}
+
+export interface ConfigDiff {
+  digest: string;
+  writes: number;
+  changes: Record<string, { create: { id: string }[]; update: { id: string; before: unknown; after: unknown }[]; unchanged: number; only_here: string[] }>;
+}
+
 export interface AuditPage {
   events: (AuditEvent & { hash: string | null })[];
   next_before: number | null;
@@ -789,4 +810,6 @@ export interface ApiToken {
   name: string;
   created: number;
   last_used: number | null;
+  expires: number | null;
+  expired: boolean;
 }

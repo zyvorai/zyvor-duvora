@@ -62,6 +62,19 @@ A plan may give `"group":"id"` instead of `"devices"`. It is expanded when the p
 | GET | `/api/v1/audit.csv` | Viewer | The same filters as CSV, at most 100,000 rows; cells that a spreadsheet would run as formulas are quoted |
 | GET | `/api/v1/audit/verify?expect=seq:hash` | Viewer | `ok`, `checked`, `head`, `pruned_through`, `problem` |
 
+## Drift and configuration
+
+| Method | Endpoint | Role | Result |
+|---|---|---|---|
+| GET | `/api/v1/drift` | Viewer | `summary` and per-device `isolation`, `steering` and `services`, each with `status`, `desired`, `observed`, `detail`. Status is `drift`, `unknown` (no fresh observation), `in-sync`, `simulated` (nothing to observe) or `none` |
+| GET | `/api/v1/config/export` | Admin | `{"apiVersion":"duvora/v1","kind":"Config","alert_rules","steering_sets","playbooks","groups","windows"}`; rule sets drafted by playbooks are left out |
+| POST | `/api/v1/config/diff` | Admin | `{"config"}` → per section `create`, `update` (`before`, `after`), `unchanged`, `only_here`; `writes` and `digest`. Writes nothing |
+| POST | `/api/v1/config/import` | Admin | `{"config","digest"}`; 409 if the diff changed. All or nothing; creates and updates only |
+
+Configuration bodies may be up to 1 MiB. Sections missing from a file are left alone. Import changes saved configuration only: steering already applied to a device keeps its rules until a new reviewed plan.
+
+Playbooks may name a notify URL, so treat an exported file as sensitive if yours do.
+
 ## eBPF (native agent or Netra)
 
 | Method | Endpoint | Role | Result |
@@ -160,7 +173,7 @@ Details, data sent to the model, and limits: [AI.md](AI.md).
 | DELETE | `/api/v1/users/{name}` | Admin | Deletes the user, their sessions and tokens |
 | POST | `/api/v1/me/password` | Named user | `{"current","new"}`; passwords need at least 8 characters |
 | GET | `/api/v1/tokens` | Named user | Your tokens (name, created, last used; never the secret) |
-| POST | `/api/v1/tokens` | Named user | `{"name"}` → `{"id","name","token"}`; the secret is shown once |
+| POST | `/api/v1/tokens` | Named user | `{"name","ttl_days"}` (`ttl_days` optional, 1–365, or up to `DUVORA_TOKEN_MAX_DAYS`) → `{"id","name","token","expires"}`; the secret is shown once |
 | DELETE | `/api/v1/tokens/{id}` | Named user | Revokes one of your tokens |
 | GET | `/api/v1/backup` | Admin | Consistent SQLite snapshot (`application/vnd.sqlite3`) |
 

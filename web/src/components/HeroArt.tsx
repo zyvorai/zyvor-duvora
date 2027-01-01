@@ -163,6 +163,20 @@ const ART: Record<string, ReactNode> = {
       <circle cx="33.500" cy="33.500" r="7.500" />
     </>
   ),
+  drift: (
+    <>
+      <path d="M7 16h22" />
+      <path d="M7 32h22" />
+      <circle cx="36" cy="16" r="5" />
+      <circle cx="41" cy="32" r="5" />
+    </>
+  ),
+  config: (
+    <>
+      <rect x="10" y="6" width="28" height="36" rx="5" />
+      <path d="M17 16h14M17 24h14M17 32h8" />
+    </>
+  ),
   capabilities: (
     <>
       <rect x="6" y="9" width="36" height="12" rx="6" />

@@ -236,3 +236,4 @@
   main { padding: 0; }
   .card { break-inside: avoid; box-shadow: none; }
 }
+.dv-fields textarea { display: block; width: 100%; resize: vertical; }
