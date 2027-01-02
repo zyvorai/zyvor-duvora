@@ -14,34 +14,71 @@ from pathlib import Path
 from unittest.mock import patch
 
 from duvora import server as server_module
-from duvora.auth import DEFAULT_ADMIN_PASSWORD, LOGIN_FAILURES
+from duvora.auth import LEGACY_DEFAULT_PASSWORD, LOGIN_FAILURES
 from duvora.core import Problem, Store
 from duvora.server import Application, handler
+
+
+ADMIN_PASSWORD = 'test-admin-password'
+
+
+def store_with_password(path, password=ADMIN_PASSWORD, **kwargs):
+    with patch.dict('os.environ', {'DUVORA_ADMIN_PASSWORD': password}):
+        return Store(path, **kwargs)
 
 
 class StoreFeatureTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.store = Store(str(Path(self.tmp.name) / 'state.db'), demo=True)
+        self.store = store_with_password(str(Path(self.tmp.name) / 'state.db'), demo=True)
 
     def tearDown(self):
         self.store.close()
         self.tmp.cleanup()
 
-    def test_admin_bootstrap_with_default_password(self):
-        users = self.store.users()
-        self.assertEqual([(u['username'], u['role'], u['default_password']) for u in users], [('admin', 'admin', True)])
-        raw, user = self.store.login('admin', DEFAULT_ADMIN_PASSWORD)
-        self.assertEqual(self.store.session_user(raw)['username'], 'admin')
-        self.store.logout(raw)
-        self.assertIsNone(self.store.session_user(raw))
+    def fresh_store(self, filename, password=''):
+        store = store_with_password(str(Path(self.tmp.name) / filename), password)
+        self.addCleanup(store.close)
+        return store
+
+    def test_admin_bootstrap_generates_a_password(self):
+        store = self.fresh_store('generated.db')
+        secret = store.initial_password_file
+        self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
+        password = secret.read_text().strip()
+        self.assertGreaterEqual(len(password), 20)
+        self.assertFalse(store.users()[0]['default_password'])
+        with self.assertRaises(Problem):
+            store.login('admin', LEGACY_DEFAULT_PASSWORD)
+        raw, _ = store.login('admin', password)
+        self.assertEqual(store.session_user(raw)['username'], 'admin')
+        store.logout(raw)
+        self.assertIsNone(store.session_user(raw))
+        self.assertNotEqual(self.fresh_store('second.db').initial_password_file.read_text().strip(), password)
+        store.change_password('admin', {'current': password, 'new': 'new-password-1'})
+        self.assertFalse(secret.exists())
+
+    def test_password_reset_removes_the_generated_password_file(self):
+        store = self.fresh_store('reset.db')
+        store.update_user('admin', 'admin', {'password': 'reset-password-1'})
+        self.assertFalse(store.initial_password_file.exists())
+
+    def test_existing_account_is_not_changed(self):
+        # A database from an earlier release: admin has the formerly published default password.
+        old = self.fresh_store('old.db', LEGACY_DEFAULT_PASSWORD)
+        self.assertFalse(old.initial_password_file.exists())
+        store = self.fresh_store('old.db')
+        self.assertFalse(store.initial_password_file.exists())
+        self.assertTrue(store.users()[0]['default_password'])
+        store.login('admin', LEGACY_DEFAULT_PASSWORD)
 
     def test_bootstrap_honours_environment_password(self):
         with patch.dict('os.environ', {'DUVORA_ADMIN_PASSWORD': 'correct-horse-battery'}):
             store = Store(str(Path(self.tmp.name) / 'other.db'))
         try:
             with self.assertRaises(Problem):
-                store.login('admin', DEFAULT_ADMIN_PASSWORD)
+                store.login('admin', ADMIN_PASSWORD)
+            self.assertFalse(store.initial_password_file.exists())
             self.assertFalse(store.users()[0]['default_password'])
             store.login('admin', 'correct-horse-battery')
         finally:
@@ -53,9 +90,9 @@ class StoreFeatureTests(unittest.TestCase):
                 self.store.login('admin', 'nope-nope', client='10.0.0.9')
             self.assertEqual(exc.exception.status, 401)
         with self.assertRaises(Problem) as exc:
-            self.store.login('admin', DEFAULT_ADMIN_PASSWORD, client='10.0.0.9')
+            self.store.login('admin', ADMIN_PASSWORD, client='10.0.0.9')
         self.assertEqual(exc.exception.status, 429)
-        self.store.login('admin', DEFAULT_ADMIN_PASSWORD, client='10.0.0.10')
+        self.store.login('admin', ADMIN_PASSWORD, client='10.0.0.10')
         self.assertTrue(any(a['action'] == 'session.failed' for a in self.store.snapshot()['audit']))
 
     def test_user_lifecycle_and_last_admin(self):
@@ -83,7 +120,7 @@ class StoreFeatureTests(unittest.TestCase):
     def test_change_password_clears_default_flag(self):
         with self.assertRaises(Problem):
             self.store.change_password('admin', {'current': 'wrong-one', 'new': 'new-password-1'})
-        user = self.store.change_password('admin', {'current': DEFAULT_ADMIN_PASSWORD, 'new': 'new-password-1'})
+        user = self.store.change_password('admin', {'current': ADMIN_PASSWORD, 'new': 'new-password-1'})
         self.assertFalse(user['default_password'])
         self.store.login('admin', 'new-password-1')
 
@@ -189,7 +226,7 @@ class SessionHTTPTests(unittest.TestCase):
         (cls.static / 'assets' / 'app-123.js').write_text('console.log(1)')
         cls.patch = patch.object(server_module, 'STATIC', cls.static)
         cls.patch.start()
-        cls.store = Store(str(Path(cls.tmp.name) / 'http.db'), demo=True)
+        cls.store = store_with_password(str(Path(cls.tmp.name) / 'http.db'), demo=True)
         cls.app = Application(cls.store, {'agent:node-a': ('agent', 'n' * 24)})
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), handler(cls.app))
         cls.url = f'http://127.0.0.1:{cls.server.server_port}'
@@ -216,7 +253,7 @@ class SessionHTTPTests(unittest.TestCase):
             with exc:
                 return exc.code, exc.headers, exc.read()
 
-    def login(self, username='admin', password=DEFAULT_ADMIN_PASSWORD):
+    def login(self, username='admin', password=ADMIN_PASSWORD):
         status, headers, body = self.http('POST', '/api/v1/session', {'username': username, 'password': password})
         self.assertEqual(status, 200, body)
         cookie = headers['Set-Cookie']
@@ -229,7 +266,7 @@ class SessionHTTPTests(unittest.TestCase):
         status, _, body = self.http('GET', '/api/v1/whoami', cookie=cookie)
         who = json.loads(body)
         self.assertEqual((status, who['actor'], who['role'], who['via']), (200, 'admin', 'admin', 'session'))
-        self.assertTrue(who['default_password'])
+        self.assertFalse(who['default_password'])
         self.assertEqual(self.http('GET', '/api/v1/snapshot', cookie=cookie)[0], 200)
         self.assertEqual(self.http('DELETE', '/api/v1/session', cookie=cookie)[0], 200)
         self.assertEqual(self.http('GET', '/api/v1/whoami', cookie=cookie)[0], 401)
@@ -281,7 +318,7 @@ class SessionHTTPTests(unittest.TestCase):
         from argparse import Namespace
         from duvora import cli
         env = Path(self.tmp.name) / 'cli-env'
-        with patch.object(cli, 'ENV_FILE', env), patch.object(cli, 'prompt_password', return_value=DEFAULT_ADMIN_PASSWORD):
+        with patch.object(cli, 'ENV_FILE', env), patch.object(cli, 'prompt_password', return_value=ADMIN_PASSWORD):
             result = cli.login(Namespace(url=self.url, user='admin'))
             self.assertEqual(result['signed_in'], 'admin')
             values = cli.read_env_file()

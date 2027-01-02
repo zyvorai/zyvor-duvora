@@ -9,7 +9,8 @@ const fs = require('node:fs');
 
 const URL = process.env.DUVORA_URL || 'http://127.0.0.1:8787';
 const USER = process.env.DUVORA_USER || 'admin';
-const PASSWORD = process.env.DUVORA_PASSWORD || 'Admin@321';
+// The password the server was started with (DUVORA_ADMIN_PASSWORD).
+const PASSWORD = process.env.DUVORA_PASSWORD;
 const SECOND = 'approver';
 const SECOND_PASSWORD = 'approver-password';
 

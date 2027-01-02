@@ -8,10 +8,13 @@ import os
 import secrets
 import threading
 import time
+from pathlib import Path
 
 from .common import Problem, name
 
-DEFAULT_ADMIN_PASSWORD = "Admin@321"
+# Installed by earlier releases when no password was given. Never set by Duvora now; kept only to flag accounts using it.
+LEGACY_DEFAULT_PASSWORD = "Admin@321"
+INITIAL_PASSWORD_SUFFIX = ".initial-password"
 SESSION_TTL = 12 * 3600
 ROLES = ("admin", "viewer")
 TOKEN_PREFIX = "dvr_"
@@ -55,6 +58,14 @@ def check_password(password):
     if not isinstance(password, str) or not 8 <= len(password) <= 256:
         raise Problem("Password must contain 8–256 characters")
     return password
+
+
+def write_private(path, text):
+    """Write a secret readable by the owner only."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        os.fchmod(f.fileno(), 0o600)
+        f.write(text)
 
 
 def check_role(role):
@@ -110,11 +121,28 @@ class AuthMixin:
         with self.transaction():
             if self.db.execute("SELECT count(*) FROM users").fetchone()[0]:
                 return
-            password = os.environ.get("DUVORA_ADMIN_PASSWORD") or DEFAULT_ADMIN_PASSWORD
+            password = os.environ.get("DUVORA_ADMIN_PASSWORD")
+            generated = not password
+            if generated:
+                password = secrets.token_urlsafe(18)
+                # Written before the account is committed: if this fails, no unknown password is left behind.
+                # An in-memory database (tests) has nowhere to keep it and disappears with the process.
+                if str(self.path) != ":memory:":
+                    write_private(self.initial_password_file, password + "\n")
             check_password(password)
+            legacy = password == LEGACY_DEFAULT_PASSWORD
             self.db.execute("INSERT INTO users VALUES(?,?,?,?,0,?)",
-                            ("admin", "admin", hash_password(password), time.time(), int(password == DEFAULT_ADMIN_PASSWORD)))
-            self.event("system", "user.bootstrap", {"username": "admin", "default_password": password == DEFAULT_ADMIN_PASSWORD})
+                            ("admin", "admin", hash_password(password), time.time(), int(legacy)))
+            self.event("system", "user.bootstrap", {"username": "admin", "default_password": legacy, "generated_password": generated})
+
+    @property
+    def initial_password_file(self):
+        """Where the generated admin password is kept, beside the database, until that password changes."""
+        return Path(str(self.path) + INITIAL_PASSWORD_SUFFIX)
+
+    def forget_initial_password(self, username):
+        if username == "admin":
+            self.initial_password_file.unlink(missing_ok=True)
 
     @staticmethod
     def public_user(row):
@@ -189,7 +217,7 @@ class AuthMixin:
             if self.db.execute("SELECT 1 FROM users WHERE username=?", (username,)).fetchone():
                 raise Problem("User already exists", 409)
             self.db.execute("INSERT INTO users VALUES(?,?,?,?,0,?)",
-                            (username, role, hash_password(password), time.time(), int(password == DEFAULT_ADMIN_PASSWORD)))
+                            (username, role, hash_password(password), time.time(), int(password == LEGACY_DEFAULT_PASSWORD)))
             self.event(actor, "user.created", {"username": username, "role": role})
             return self.public_user(self.user(username))
 
@@ -208,7 +236,7 @@ class AuthMixin:
             pw_hash, default = row["pw_hash"], row["default_password"]
             if "password" in body:
                 password = check_password(body["password"])
-                pw_hash, default = hash_password(password), int(password == DEFAULT_ADMIN_PASSWORD)
+                pw_hash, default = hash_password(password), int(password == LEGACY_DEFAULT_PASSWORD)
             self.db.execute("UPDATE users SET role=?, disabled=?, pw_hash=?, default_password=? WHERE username=?",
                             (role, int(disabled), pw_hash, default, username))
             if disabled or "password" in body or role != row["role"]:
@@ -216,6 +244,8 @@ class AuthMixin:
             if disabled:
                 self.db.execute("DELETE FROM api_tokens WHERE username=?", (username,))
             self.event(actor, "user.updated", {"username": username, "fields": sorted(body)})
+            if "password" in body:
+                self.forget_initial_password(username)
             return self.public_user(self.user(username))
 
     def delete_user(self, actor, username):
@@ -225,6 +255,7 @@ class AuthMixin:
                 raise Problem("At least one active administrator is required", 409)
             self.db.execute("DELETE FROM users WHERE username=?", (username,))
             self.event(actor, "user.deleted", {"username": username})
+            self.forget_initial_password(username)
             return {"deleted": username}
 
     def change_password(self, username, body):
@@ -238,8 +269,9 @@ class AuthMixin:
             if new == body["current"]:
                 raise Problem("Choose a different password")
             self.db.execute("UPDATE users SET pw_hash=?, default_password=? WHERE username=?",
-                            (hash_password(new), int(new == DEFAULT_ADMIN_PASSWORD), username))
+                            (hash_password(new), int(new == LEGACY_DEFAULT_PASSWORD), username))
             self.event(username, "user.password-changed", {"username": username})
+            self.forget_initial_password(username)
             return self.public_user(self.user(username))
 
     def create_token(self, username, body):

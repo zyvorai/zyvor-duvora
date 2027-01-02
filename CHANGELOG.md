@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Security:** the application and `compose.yaml` no longer fall back to a built-in admin password. Without `DUVORA_ADMIN_PASSWORD`, a new database gets a random password, written to `<database>.initial-password` (`/data/dpu.db.initial-password` in the container). Because of this, binding to a network address no longer requires `DUVORA_ADMIN_PASSWORD` or `DUVORA_KEYS`.
+
+**Upgrade note:** existing accounts are not changed. If `admin` still has a default password, change it.
+
 ## 0.6.0
 
 **Upgrade note:** the Helm chart and remote deploy no longer install a fixed default admin password; the initial password is generated. An existing password is not changed for you if you set it yourself: change any default one.

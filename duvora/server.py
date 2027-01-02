@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
-from .auth import DEFAULT_ADMIN_PASSWORD, SESSION_TTL
+from .auth import SESSION_TTL
 from .core import Problem, Store
 from .netra import NetraClient, collect
 
@@ -25,7 +25,6 @@ STATIC = Path(os.environ.get("DUVORA_WEB_DIR") or Path(__file__).with_name("stat
 SESSION_COOKIE = "duvora_session"
 # Configuration files (up to 1,000 rules per steering set) do not fit the ordinary body limit.
 LARGE_BODIES = {"/api/v1/config/diff": 1 << 20, "/api/v1/config/import": 1 << 20}
-LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 RANK = {"agent": 0, "viewer": 1, "admin": 2}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -459,9 +458,6 @@ def main():
     args = parser.parse_args()
     if bool(args.tls_cert) != bool(args.tls_key):
         parser.error("--tls-cert and --tls-key must be used together")
-    # A network listener must not start with an implicit credential nobody chose.
-    if args.host not in LOOPBACK and not (os.environ.get("DUVORA_KEYS") or os.environ.get("DUVORA_ADMIN_PASSWORD")):
-        parser.error("Network binding requires DUVORA_ADMIN_PASSWORD or DUVORA_KEYS")
     keys = load_keys()
     try:
         netra = NetraClient.from_env()
@@ -469,7 +465,7 @@ def main():
         parser.error(str(exc))
     try:
         store = Store(args.db, args.demo)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
     if store.mtls_mode != "off" and not (args.tls_cert and os.environ.get("DUVORA_AGENT_CA")):
         parser.error("DUVORA_AGENT_MTLS needs --tls-cert/--tls-key and DUVORA_AGENT_CA")
@@ -506,8 +502,10 @@ def main():
     scheme = "https" if args.tls_cert else "http"
     print(f"Duvora console: {scheme}://{args.host}:{args.port} | simulation={'on' if args.demo else 'off'}", flush=True)
     admin = store.db.execute("SELECT default_password FROM users WHERE username='admin'").fetchone()
-    if admin and admin[0]:
-        print(f"Sign in as admin / {DEFAULT_ADMIN_PASSWORD} — the default password; change it under Govern → Users.", flush=True)
+    if store.initial_password_file.exists():
+        print(f"Sign in as admin with the generated password in {store.initial_password_file.resolve()}; change it under Govern → Users.", flush=True)
+    elif admin and admin[0]:
+        print("WARNING: admin still uses the published default password of earlier releases; change it now under Govern → Users.", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
