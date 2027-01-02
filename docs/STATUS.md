@@ -1,4 +1,4 @@
-# Capability matrix — 0.6.0
+# Capability matrix — 0.6.1
 
 | Capability | Implementation | Validation |
 |---|---|---|
@@ -53,4 +53,4 @@
 | NVMe-oF/DOCA SNAP/RDMA offload | Not implemented | Requires hardware/backend qualification |
 | SSO/OIDC, tenant RBAC, HA | Not implemented | Follow-up enterprise work |
 
-This project is a complete runnable evaluation repository, not a complete production DPU orchestration implementation. Provisioning, acceleration, and DPU hardware enforcement must not be advertised as delivered by 0.6.0. Node isolation, native or through Netra, and traffic steering are host-kernel enforcement on the node, not DPU offload.
+This project is a complete runnable evaluation repository, not a complete production DPU orchestration implementation. Provisioning, acceleration, and DPU hardware enforcement must not be advertised as delivered by 0.6.1. Node isolation, native or through Netra, and traffic steering are host-kernel enforcement on the node, not DPU offload.

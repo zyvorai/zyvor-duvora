@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/zyvorai/duvora
-  tag: "0.6.0"
+  tag: "0.6.1"
   pullPolicy: IfNotPresent
 
 auth:
@@ -40,7 +40,7 @@ agent:
   enabled: false
   image:
     repository: ghcr.io/zyvorai/duvora-agent
-    tag: "0.6.0"
+    tag: "0.6.1"
     pullPolicy: IfNotPresent
   ebpf: auto               # auto loads what it can; required fails the pod instead
   interfaces: ""           # comma-separated; default: the interfaces carrying a default route
