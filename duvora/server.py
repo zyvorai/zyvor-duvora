@@ -25,7 +25,6 @@ STATIC = Path(os.environ.get("DUVORA_WEB_DIR") or Path(__file__).with_name("stat
 SESSION_COOKIE = "duvora_session"
 # Configuration files (up to 1,000 rules per steering set) do not fit the ordinary body limit.
 LARGE_BODIES = {"/api/v1/config/diff": 1 << 20, "/api/v1/config/import": 1 << 20}
-LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 RANK = {"agent": 0, "viewer": 1, "admin": 2}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
