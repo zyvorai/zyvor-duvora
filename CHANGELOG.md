@@ -2,9 +2,15 @@
 
 ## Unreleased
 
-**Security:** the application and `compose.yaml` no longer fall back to a built-in admin password. Without `DUVORA_ADMIN_PASSWORD`, a new database gets a random password, written to `<database>.initial-password` (`/data/dpu.db.initial-password` in the container). Because of this, binding to a network address no longer requires `DUVORA_ADMIN_PASSWORD` or `DUVORA_KEYS`.
+## 0.6.1
 
-**Upgrade note:** existing accounts are not changed. If `admin` still has a default password, change it.
+**Upgrade note:**
+
+- The application and `compose.yaml` no longer have a built-in admin password. A new database started without `DUVORA_ADMIN_PASSWORD` gets a random one, written to `<database>.initial-password` (`/data/dpu.db.initial-password` in the container; `docker compose exec control-plane cat /data/dpu.db.initial-password`). The log prints the path, not the password, and the file is removed when the `admin` password changes.
+- Existing accounts are not changed. A database from an earlier release where `admin` still has the former default password keeps it, and the server logs a warning at start. Change it under Govern → Users or with `duvoractl passwd`.
+- Binding to a network address no longer requires `DUVORA_ADMIN_PASSWORD` or `DUVORA_KEYS`. This includes an old database still on the former default password: it now starts with the warning instead of being refused, so change that password before exposing it.
+
+**Security:** removed the built-in admin password fallback.
 
 ## 0.6.0
 
