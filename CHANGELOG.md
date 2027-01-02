@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.0
+
+**Upgrade note:** the Helm chart and remote deploy no longer install a fixed default admin password; the initial password is generated. An existing password is not changed for you if you set it yourself: change any default one.
+
+**Security:** generated initial admin password, patched critical and high npm dependencies, and hardened handling of model input.
+
 - Describe a change in words and get a draft silence, maintenance window, alert rule change or steering rule set, shown as before and after. Only an administrator's separate apply writes it. Works for simple requests without a language model. Console: Operate → Draft changes. CLI: `draft`, `draft-apply`.
 - Plan risk review from recorded state (windows, incidents, jobs, drift, health, flow replay), in the plan dialog, on Approvals and as `duvoractl plan-review`, with an optional model summary.
 - Incident correlation, similar earlier incidents and a drafted post-incident report. CLI: `correlations`, `similar`, `postmortem`.

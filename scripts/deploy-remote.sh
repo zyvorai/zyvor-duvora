@@ -53,7 +53,7 @@ VERIFY_ONLY=false
 TARGET=""
 POSITIONAL=()
 SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
-VERSION="0.5.0"
+VERSION="0.6.0"
 IMAGE="ghcr.io/zyvorai/duvora:${VERSION}"
 AGENT_IMAGE="ghcr.io/zyvorai/duvora-agent:${VERSION}"
 PORT=30880
