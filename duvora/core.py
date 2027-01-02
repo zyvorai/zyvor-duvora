@@ -60,6 +60,7 @@ class Store(AuthMixin, HistoryMixin, AlertsMixin, ReportsMixin, EbpfMixin, Insig
             DraftsMixin, ReviewMixin, CorrelateMixin):
     def __init__(self, path, demo=False):
         self.lock = threading.RLock()
+        self.path = path
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")

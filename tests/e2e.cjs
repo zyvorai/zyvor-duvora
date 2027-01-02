@@ -1,7 +1,8 @@
 // Copyright 2027 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-/* Run against a fresh demo server with a built console (make web).
+/* Run against a fresh demo server with a built console (make web), started with DUVORA_ADMIN_PASSWORD;
+   pass the same value as DUVORA_PASSWORD.
    npm install --no-save playwright@1.63.0 && npx playwright install chromium
    PLAYWRIGHT_CHANNEL=chrome uses an installed Google Chrome instead. */
 const assert = require('node:assert/strict');
@@ -10,7 +11,8 @@ const fs = require('node:fs');
 
 const URL = process.env.DUVORA_URL || 'http://127.0.0.1:8787';
 const USER = process.env.DUVORA_USER || 'admin';
-const PASSWORD = process.env.DUVORA_PASSWORD || 'Admin@321';
+// The password the server was started with (DUVORA_ADMIN_PASSWORD).
+const PASSWORD = process.env.DUVORA_PASSWORD;
 
 async function shot(page, name) {
   // Let the mega menu close and the page fade-in finish before capturing.
@@ -48,7 +50,6 @@ async function menu(page, group, item) {
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'Infrastructure, in control.' }).waitFor();
-  await page.getByText('You are signed in with the default password.').waitFor();
   await page.getByText('FLEET PULSE').waitFor();
   await shot(page, 'overview');
 

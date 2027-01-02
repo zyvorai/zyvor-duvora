@@ -5,8 +5,9 @@ services:
     ports:
       - "127.0.0.1:8787:8787"
     environment:
-      # Initial admin password (first start only); change it under Govern → Users.
-      DUVORA_ADMIN_PASSWORD: ${DUVORA_ADMIN_PASSWORD:-Admin@321}
+      # Initial admin password (first start only); change it under Govern → Users. Empty generates one:
+      # docker compose exec control-plane cat /data/dpu.db.initial-password
+      DUVORA_ADMIN_PASSWORD: ${DUVORA_ADMIN_PASSWORD:-}
       DUVORA_KEYS: ${DUVORA_KEYS:-}
       DUVORA_DEMO: ${DUVORA_DEMO:-1}
       # Optional integrations; empty disables them. See docs/OPERATIONS.md.

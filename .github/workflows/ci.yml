@@ -68,6 +68,10 @@ jobs:
       - run: ./scripts/deploy-remote.sh ci@example --docker --dry-run | tail -n +2 | bash -n
   browser:
     runs-on: ubuntu-latest
+    # A throwaway password for the fresh servers the browser tests start and sign in to.
+    env:
+      DUVORA_ADMIN_PASSWORD: browser-test-password
+      DUVORA_PASSWORD: browser-test-password
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -82,7 +86,6 @@ jobs:
       - name: Exercise console workflows
         env:
           DUVORA_USER: admin
-          DUVORA_PASSWORD: Admin@321
         run: |
           python -m duvora.server --demo --db /tmp/browser.db > /tmp/server.log 2>&1 &
           server_pid=$!

@@ -34,7 +34,7 @@ async function menu(page, group, item) {
 
   await page.goto(URL);
   await page.getByLabel('Username').fill(process.env.DUVORA_USER || 'admin');
-  await page.getByLabel('Password').fill(process.env.DUVORA_PASSWORD || 'Admin@321');
+  await page.getByLabel('Password').fill(process.env.DUVORA_PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByText('FLEET PULSE').waitFor();
 

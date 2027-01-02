@@ -32,6 +32,7 @@ Browser suite (fresh database):
 ```bash
 npm install --no-save playwright@1.62.1
 npx playwright install chromium
+export DUVORA_ADMIN_PASSWORD='local-test-password' DUVORA_PASSWORD='local-test-password'
 export DUVORA_KEYS='{"admin":{"role":"admin","token":"local-test-admin-key-1234567890"},"viewer":{"role":"viewer","token":"local-test-viewer-key-1234567890"}}'
 python3 -m duvora.server --demo --db /tmp/browser.db
 # In another terminal:

@@ -2,15 +2,15 @@
 
 ## Sign-in and users
 
-On first start Duvora creates the user `admin`. Its password comes from `DUVORA_ADMIN_PASSWORD`; without it the password is `Admin@321` and the console shows a banner until it is changed. The variable only applies when the database is created — afterwards, change passwords in **Govern → Users** or with `duvoractl passwd`.
+On first start Duvora creates the user `admin`. Its password comes from `DUVORA_ADMIN_PASSWORD`; without it Duvora generates a random one, writes it to `<database>.initial-password` (mode 600; `/data/dpu.db.initial-password` in the container) and prints that path. The file is removed when the `admin` password changes. The variable only applies when the database is created — afterwards, change passwords in **Govern → Users** or with `duvoractl passwd`.
+
+Earlier releases could create `admin` with a published default password. Upgrading does not change existing accounts: the console shows a banner and the server logs a warning until it is changed.
 
 - Roles: `admin` (all changes) and `viewer` (read-only). The last enabled admin cannot be demoted, disabled, or deleted.
 - Passwords are stored as scrypt hashes and need 8–256 characters.
 - Sessions live 12 hours, are stored server-side (hashed), and are revoked on sign-out, password reset, role change, or disable.
 - After 10 failed sign-ins within 5 minutes, a client address receives 429 until the window passes.
 - Behind an HTTPS proxy, forward `X-Forwarded-Proto: https` so the cookie is marked `Secure`.
-
-Binding to a non-loopback address requires `DUVORA_ADMIN_PASSWORD` or `DUVORA_KEYS`, so a network-exposed server never relies on the published default.
 
 ## CLI
 
@@ -163,8 +163,11 @@ One replica with the `Recreate` strategy (SQLite has a single writer), a kept PV
 ## Container
 
 ```bash
-DUVORA_ADMIN_PASSWORD='CHANGE-ME' docker compose up --build
+docker compose up --build
+docker compose exec control-plane cat /data/dpu.db.initial-password   # generated admin password
 ```
+
+Set `DUVORA_ADMIN_PASSWORD` before the first start to choose the password instead.
 
 Compose exposes loopback only, runs as a non-root user, drops capabilities, and persists `/data`. `DUVORA_DEMO=0` starts without simulation. Do not mix customer hardware observations with a sales-demo database.
 

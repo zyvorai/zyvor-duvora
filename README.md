@@ -30,7 +30,7 @@ git clone https://github.com/zyvorai/zyvor-duvora.git && cd zyvor-duvora
 make web && python3 -m duvora.server --demo
 ```
 
-Open <http://127.0.0.1:8787> and sign in as **admin / Admin@321**. This is the default password: change it under Govern, Users. Four simulated BlueField devices appear. Deploy to k3s with `./scripts/deploy-remote.sh user@host` (it generates the admin password), or see [Operations](docs/OPERATIONS.md).
+Open <http://127.0.0.1:8787> and sign in as **admin**. There is no default password: the first start generates one, writes it to `dpu.db.initial-password` (owner-only, beside the database) and prints that path. Change it under Govern, Users. Four simulated BlueField devices appear. Deploy to k3s with `./scripts/deploy-remote.sh user@host` (it generates the admin password), or see [Operations](docs/OPERATIONS.md).
 
 ## What you get
 

@@ -7,7 +7,7 @@ const TABS: Record<string, string> = {
   'Run it': `git clone https://github.com/zyvorai/zyvor-duvora.git && cd zyvor-duvora
 make web
 python3 -m duvora.server --demo
-# open http://127.0.0.1:8787  ·  admin / Admin@321`,
+# open http://127.0.0.1:8787  ·  user admin, password: cat dpu.db.initial-password`,
   'Deploy': `./scripts/deploy-remote.sh user@10.0.1.5            # k3s + Helm
 ./scripts/deploy-remote.sh user@10.0.1.5 --docker   # podman/docker`,
   'CLI': `python3 -m pip install .
