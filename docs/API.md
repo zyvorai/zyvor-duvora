@@ -1,6 +1,6 @@
 # HTTP API
 
-Base path: `/api/v1`. API version is `v1`; payload version is `0.5.0`. Except `/healthz`, `POST /api/v1/session` and the console's static files, every request must authenticate with one of:
+Base path: `/api/v1`. API version is `v1`; payload version is `0.6.0`. Except `/healthz`, `POST /api/v1/session` and the console's static files, every request must authenticate with one of:
 
 - the `duvora_session` cookie set by signing in (HttpOnly, `SameSite=Strict`, `Secure` over HTTPS, 12-hour lifetime, revocable server-side);
 - `Authorization: Bearer dvr_…` — a personal API token created by a named user (`duvoractl login` creates one);
